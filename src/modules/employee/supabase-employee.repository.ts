@@ -28,7 +28,7 @@ export class SupabaseEmployeeRepository extends SupabaseRepository<Employee> imp
       if (s === 'relieved' || s === 'resigned') {
         sanitized.status = 'terminated' as any;
       } else if (s === 'on_notice') {
-        sanitized.status = 'active' as any;
+        sanitized.status = 'on_notice' as any;
       }
     }
     return sanitized;

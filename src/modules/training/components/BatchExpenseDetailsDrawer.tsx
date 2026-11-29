@@ -320,13 +320,18 @@ export function isBatchMatch(
 }
 
 export function isSessionForBatch(
-  ws: { work_type?: string; notes?: string; clock_in?: string },
+  ws: { batch_id?: string | null; work_type?: string; notes?: string; clock_in?: string },
   targetBatchName: string,
   targetBatchCode?: string,
   batchObj?: Batch | null,
   options?: BatchMatchOptions
 ): boolean {
   if (!ws) return false;
+
+  // Prefer canonical batch_id FK when present on both session and target batch
+  if (ws.batch_id && batchObj?.id) {
+    return ws.batch_id === batchObj.id;
+  }
 
   // Non-training sessions (Work From Home, Office, etc.) can NEVER match a training batch
   const workType = (ws.work_type || '').trim().toLowerCase();
@@ -832,13 +837,16 @@ export function BatchExpenseDetailsDrawer({
       try {
         const { data } = await supabase
           .from('flwdsk_expense_claims')
-          .select('id, amount, category, status, receipt_url, created_at, notes, employee_id')
+          .select('id, batch_id, amount, category, status, receipt_url, created_at, notes, employee_id')
           .ilike('category', '%Training%')
           .is('deleted_at', null);
 
         if (data && data.length > 0) {
           data
-            .filter((r: RawExpenseClaim) => {
+            .filter((r: RawExpenseClaim & { batch_id?: string | null }) => {
+              if (r.batch_id && batch?.id) {
+                return r.batch_id === batch.id;
+              }
               let rawDate = r.created_at ? toISODate(r.created_at) : '';
               try {
                 const p = JSON.parse(r.notes || '{}');
@@ -898,6 +906,7 @@ export function BatchExpenseDetailsDrawer({
           .from('flwdsk_work_sessions')
           .select(`
             id,
+            batch_id,
             clock_in,
             clock_out,
             work_type,
@@ -1034,8 +1043,14 @@ export function BatchExpenseDetailsDrawer({
     return Number(studentCount) || 0;
   }, [batch, studentCount]);
 
-  // 2. Total Expenses
-  const totalExpense = useMemo(() => expenses.reduce((s, e) => s + e.amount, 0), [expenses]);
+  // 2. Total Expenses (exclude rejected/cancelled claims)
+  const totalExpense = useMemo(
+    () =>
+      expenses
+        .filter((e) => !['rejected', 'cancelled'].includes((e.status || '').toLowerCase()))
+        .reduce((s, e) => s + e.amount, 0),
+    [expenses]
+  );
 
   // 3. Cost Per Student: protected against division by zero
   const costPerStudent = useMemo(() => {

@@ -628,17 +628,10 @@ export function ExpenseClaims() {
       }
 
       if (!validEmployeeId) {
-        try {
-          const { data: firstEmp } = await supabase.from('flwdsk_employees').select('id').is('deleted_at', null).limit(1).maybeSingle();
-          if (firstEmp?.id) validEmployeeId = firstEmp.id;
-        } catch {}
+        throw new Error('Could not resolve your employee profile. Please sign out and log back in before submitting an expense.');
       }
 
-      if (!validEmployeeId && isUuid(user?.id)) {
-        validEmployeeId = user!.id;
-      }
-
-      // 5. Save to Supabase DB with safe fallback
+      // 5. Save to Supabase DB
       const claimId = typeof globalThis.crypto?.randomUUID === 'function' ? globalThis.crypto.randomUUID() : undefined;
 
       const isCeo = user?.role?.toUpperCase() === 'CEO';
@@ -668,16 +661,15 @@ export function ExpenseClaims() {
         insertPayload.approved_at = new Date().toISOString();
       }
 
-      try {
-        const { error } = await supabase.from('flwdsk_expense_claims').insert(insertPayload);
-        if (error) {
-          console.warn('Supabase primary expense claims insert error, retrying without id:', error);
-          const fallbackPayload = { ...insertPayload };
-          delete fallbackPayload.id;
-          await supabase.from('flwdsk_expense_claims').insert(fallbackPayload);
+      const { error } = await supabase.from('flwdsk_expense_claims').insert(insertPayload);
+      if (error) {
+        console.warn('Supabase primary expense claims insert error, retrying without id:', error);
+        const fallbackPayload = { ...insertPayload };
+        delete fallbackPayload.id;
+        const { error: retryErr } = await supabase.from('flwdsk_expense_claims').insert(fallbackPayload);
+        if (retryErr) {
+          throw new Error(retryErr.message || 'Could not save expense claim to database.');
         }
-      } catch (e: any) {
-        console.warn('Supabase expense submit catch warning:', e);
       }
 
       // Always save to local storage cache so the record is not lost

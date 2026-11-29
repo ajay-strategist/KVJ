@@ -116,23 +116,23 @@ export function TravelRatesModal({
         const valStr = JSON.stringify(rates);
         const { error: errRates } = await supabase
           .from('flwdsk_system_settings')
-          .upsert({ key: 'travel_rates', value: rates });
+          .upsert({ key: 'travel_rates', value: rates }, { onConflict: 'key' });
 
         if (errRates) {
           // Retry as string in case column is TEXT
           await supabase
             .from('flwdsk_system_settings')
-            .upsert({ key: 'travel_rates', value: valStr });
+            .upsert({ key: 'travel_rates', value: valStr }, { onConflict: 'key' });
         }
 
         // Keep legacy keys synced for backward compatibility
         await supabase
           .from('flwdsk_system_settings')
-          .upsert({ key: 'bike_rate_per_km', value: String(bikeVal) });
+          .upsert({ key: 'bike_rate_per_km', value: String(bikeVal) }, { onConflict: 'key' });
 
         await supabase
           .from('flwdsk_system_settings')
-          .upsert({ key: 'car_rate_per_km', value: String(carVal) });
+          .upsert({ key: 'car_rate_per_km', value: String(carVal) }, { onConflict: 'key' });
 
         // 3. Save to flwdsk_travel_rates table for Category 1 live persistence
         try {

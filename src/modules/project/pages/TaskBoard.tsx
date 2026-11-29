@@ -734,7 +734,12 @@ export function TaskBoard({
     } catch {}
 
     try {
-      await updateTask(taskId as UUID, { status: 'todo', actualHours: secondsToday / 3600 });
+      const currentTask = tasks.find((x: any) => x.id === taskId);
+      const nextActualHours = Math.max(
+        Number((currentTask as any)?.actualHours || 0),
+        Number((secondsToday / 3600).toFixed(2))
+      );
+      await updateTask(taskId as UUID, { status: 'todo', actualHours: nextActualHours });
       await pauseSession(taskId as UUID, note);
       if (user?.id) {
         await supabase

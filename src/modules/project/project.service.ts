@@ -171,7 +171,7 @@ export class ProjectService implements IProjectService {
         // Find allocations to delete (existing but not in new list)
         const toDelete = existing.filter(a => !memberIds.includes(a.employeeId));
         for (const a of toDelete) {
-          await this.allocationRepo.hardDelete(a.id);
+          await this.allocationRepo.softDelete(a.id, actor);
         }
 
         // Find employeeIds to add (new list but not existing)
@@ -443,8 +443,9 @@ export class ProjectService implements IProjectService {
   async submitTask(taskId: UUID, notes: string, actor: Actor): Promise<Result<Task>> {
     try {
       const updated = await this.taskRepo.update(taskId, {
-        status: 'review',
+        status: 'in_review',
         approvalStatus: 'pending_task_approval',
+        ...(notes ? { submissionNotes: notes } : {}),
         submittedAt: new Date().toISOString(),
         submittedBy: actor.id,
       } as any, actor);
@@ -473,7 +474,7 @@ export class ProjectService implements IProjectService {
       }
 
       const updated = await this.taskRepo.update(taskId, {
-        status: 'in_progress',
+        status: 'rework',
         approvalStatus: 'rework',
         reworkNotes: notes,
         reworkRequestedAt: new Date().toISOString(),

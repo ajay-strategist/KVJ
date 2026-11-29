@@ -138,14 +138,19 @@ function ConditionalAttendanceFields() {
     async function fetchAssigned() {
       if (!values.date || !user?.id) return;
       try {
-        const { data } = await supabase
-          .from('schedule_sessions')
+        const { data, error } = await supabase
+          .from('flwdsk_calendar_sessions')
           .select('batch_id')
-          .eq('date', values.date);
-        if (data) {
+          .eq('date', values.date)
+          .is('deleted_at', null);
+        if (error) {
+          console.warn('Could not load assigned calendar sessions:', error.message);
+        } else if (data) {
           setAssignedBatchIds(new Set(data.map((s: any) => s.batch_id).filter(Boolean)));
         }
-      } catch (e) { void e; }
+      } catch (e) {
+        console.warn('Could not load assigned calendar sessions:', e);
+      }
     }
     fetchAssigned();
   }, [values.date, user?.id]);
@@ -855,12 +860,12 @@ export function AttendanceLogPage() {
 
     for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
       const dateStr = toLocalISODate(d);
-      const record = recList.find(r => r && r.workDate === dateStr);
+      const dateRecords = recList.filter(r => r && r.workDate === dateStr);
       const dayClaims = claimList.filter(c => c && (c.status || '').toLowerCase() === 'approved' && getExpenseClaimDate(c) === dateStr);
       const dayExpensesSum = dayClaims.reduce((sum, c) => sum + (Number(c?.amount) || 0), 0);
       const decHoliday = holList.find((h: any) => h && h.date === dateStr);
-      const activeLeave = leaveList.find(l =>
-        l && l.employeeId === (record ? record.employeeId : empId) &&
+      const fallbackActiveLeave = leaveList.find(l =>
+        l && l.employeeId === empId &&
         dateStr >= l.startDate && dateStr <= l.endDate &&
         l.status === 'approved'
       );
@@ -869,9 +874,15 @@ export function AttendanceLogPage() {
         ? `${currentEmployee.firstName || ''} ${currentEmployee.lastName || ''}`.trim()
         : user ? user.fullName || 'Employee' : 'Employee';
 
-      if (record) {
-        const emp = empList.find(e => e && e.id === record.employeeId);
-        const resolvedEmpName = emp ? `${emp.firstName || ''} ${emp.lastName || ''}`.trim() : empName;
+      if (dateRecords.length > 0) {
+        for (const record of dateRecords) {
+          const activeLeave = leaveList.find(l =>
+            l && l.employeeId === record.employeeId &&
+            dateStr >= l.startDate && dateStr <= l.endDate &&
+            l.status === 'approved'
+          );
+          const emp = empList.find(e => e && e.id === record.employeeId);
+          const resolvedEmpName = emp ? `${emp.firstName || ''} ${emp.lastName || ''}`.trim() : empName;
         
         let breakMins = 0;
         if (record.breaks && record.breaks.length > 0) {
@@ -1073,10 +1084,11 @@ export function AttendanceLogPage() {
               });
             });
           }
+        }
       } else {
         const isSunday = d.getDay() === 0;
         const isHoliday = !!decHoliday || isSunday;
-        const isLeave = !!activeLeave;
+        const isLeave = !!fallbackActiveLeave;
 
         rows.push({
           date: dateStr.split('-').reverse().join('-'),
@@ -1240,7 +1252,8 @@ export function AttendanceLogPage() {
             }
 
             const cInT = safeFormatTime(r.firstClockIn);
-            if (cInT !== '—' && cInT >= '09:31' && (r.workType === 'Office' || !r.workType)) {
+            const cInMins = parseDisplayTimeToMinutes(cInT);
+            if (cInMins !== null && cInMins >= (9 * 60 + 31) && (r.workType === 'Office' || !r.workType)) {
               lateCount++;
             }
 
@@ -1248,7 +1261,8 @@ export function AttendanceLogPage() {
             const effOut = r.lastClockOut || (isPastRec && r.firstClockIn ? `${r.workDate}T17:30:00+05:30` : undefined);
             if (effOut) {
               const cOutT = safeFormatTime(effOut);
-              if (cOutT !== '—' && cOutT < '17:30' && (r.workType === 'Office' || !r.workType)) {
+              const cOutMins = parseDisplayTimeToMinutes(cOutT);
+              if (cOutMins !== null && cOutMins < (17 * 60 + 30) && (r.workType === 'Office' || !r.workType)) {
                 earlyCount++;
               }
             }

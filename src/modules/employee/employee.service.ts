@@ -30,6 +30,10 @@ export class EmployeeService implements IEmployeeService {
 
   async createEmployee(data: Partial<Employee>, actor: Actor): Promise<Result<Employee>> {
     try {
+      const r = (actor?.role || '').toUpperCase();
+      if (r !== 'ADMIN' && r !== 'CEO' && r !== 'MANAGER') {
+        return Err(AppError.forbidden('Only Admin, CEO, or Manager can create employee profiles.'));
+      }
       const emp = await this.repo.create(data, actor);
       return Ok(emp);
     } catch (err: any) {
@@ -39,6 +43,11 @@ export class EmployeeService implements IEmployeeService {
 
   async updateProfile(employeeId: UUID, patch: Partial<Employee>, actor: Actor): Promise<Result<Employee>> {
     try {
+      const r = (actor?.role || '').toUpperCase();
+      const isMgmt = r === 'ADMIN' || r === 'CEO' || r === 'MANAGER';
+      if (!isMgmt && actor?.id !== employeeId) {
+        return Err(AppError.forbidden('You do not have permission to update another employee profile.'));
+      }
       const existing = await this.repo.findById(employeeId);
       if (!existing) return Err(AppError.notFound('Employee profile not found.'));
 
@@ -82,7 +91,11 @@ export class EmployeeService implements IEmployeeService {
 
   async deleteEmployee(employeeId: UUID, actor: Actor): Promise<Result<void>> {
     try {
-      await this.repo.hardDelete(employeeId);
+      const r = (actor?.role || '').toUpperCase();
+      if (r !== 'ADMIN' && r !== 'CEO' && r !== 'MANAGER') {
+        return Err(AppError.forbidden('Only Admin, CEO, or Manager can archive employee profiles.'));
+      }
+      await this.repo.softDelete(employeeId, actor);
       return Ok(undefined);
     } catch (err: any) {
       return Err(AppError.internal(err?.message || 'Failed to delete employee.'));

@@ -52,8 +52,9 @@ export class CommunicationService implements ICommunicationService {
 
   async createChannel(data: Partial<ChatChannel>, actor: Actor): Promise<Result<ChatChannel>> {
     try {
+      const roleUpper = (actor.role || '').toUpperCase();
       // Enforce creation rules: Employees cannot create Leadership/Admin channels
-      if (data.type === 'announcement' && actor.role === 'EMPLOYEE') {
+      if (data.type === 'announcement' && roleUpper === 'EMPLOYEE') {
         return Err(AppError.forbidden('Only Administrators or CEOs can create announcement channels.'));
       }
       const channel = await this.channelRepo.create(data, actor);
@@ -66,14 +67,15 @@ export class CommunicationService implements ICommunicationService {
 
   async sendMessage(data: Partial<ChatMessage>, actor: Actor): Promise<Result<ChatMessage>> {
     try {
+      const roleUpper = (actor.role || '').toUpperCase();
       // Enforce RBAC permission checks: Employees cannot send messages in Announcement channels
       if (data.channelId === 'c-announcements') {
-        if (actor.role === 'EMPLOYEE') {
+        if (roleUpper === 'EMPLOYEE') {
           return Err(AppError.forbidden('Announcement channels are read-only for employees. Only Administrators, CEOs, and Managers can publish.'));
         }
       } else if (data.channelId) {
         const channel = await this.channelRepo.findById(data.channelId);
-        if (channel?.type === 'announcement' && actor.role === 'EMPLOYEE') {
+        if (channel?.type === 'announcement' && roleUpper === 'EMPLOYEE') {
           return Err(AppError.forbidden('Announcement channels are read-only for employees. Only Administrators, CEOs, and Managers can publish.'));
         }
       }
@@ -103,7 +105,7 @@ export class CommunicationService implements ICommunicationService {
 
   async postAnnouncement(data: Partial<Announcement>, actor: Actor): Promise<Result<Announcement>> {
     try {
-      if (actor.role === 'EMPLOYEE') {
+      if ((actor.role || '').toUpperCase() === 'EMPLOYEE') {
         return Err(AppError.forbidden('Only Managers and Executives can post announcements.'));
       }
       const announcement = await this.announcementRepo.create(data, actor);

@@ -12,10 +12,10 @@ describe('SupabaseEmployeeRepository status mapping resilience', () => {
     expect(sanitizedResigned.status).toBe('terminated');
   });
 
-  it('maps "on_notice" to PostgreSQL "active" so login and work can continue', async () => {
+  it('preserves "on_notice" status for PostgreSQL persistence', async () => {
     const repo = new SupabaseEmployeeRepository();
     const sanitized = (repo as any).sanitizeEmployeeData({ status: 'on_notice' });
-    expect(sanitized.status).toBe('active');
+    expect(sanitized.status).toBe('on_notice');
   });
 
   it('maps database "terminated" back to "relieved" for application display', async () => {

@@ -309,14 +309,14 @@ export class SupabaseRepository<T extends Entity> implements IRepository<T> {
     const { data, count, error } = await select.range(fromRange, toRange);
 
     if (error) {
-      console.warn(`Supabase findMany warning/error on ${this.tableName}:`, error.message);
-      return {
-        data: [],
-        page: query.page ?? 1,
-        pageSize: query.pageSize ?? 20,
-        total: 0,
-        totalPages: 0,
-      };
+      console.error(`Supabase findMany error on ${this.tableName}:`, error);
+      if (error.code === 'PGRST301' || error.message.includes('JWT') || error.message.includes('expired')) {
+        throw new AppError({ code: ErrorCode.UNAUTHENTICATED, message: 'Authentication expired. Please log in again.', severity: 'warning' });
+      }
+      if (error.code === '42501' || error.message.includes('permission') || error.message.includes('policy')) {
+        throw new AppError({ code: ErrorCode.FORBIDDEN, message: 'Permission denied. You do not have permission to read this data.', severity: 'warning' });
+      }
+      throw AppError.internal(error.message);
     }
 
     const total = count ?? 0;

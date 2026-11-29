@@ -61,7 +61,7 @@ export class SupabaseNotificationPreferenceRepository extends SupabaseRepository
     const { data, error } = await supabase
       .from(this.tableName)
       .select()
-      .eq('user_id', employeeId)
+      .eq('employee_id', employeeId)
       .is('deleted_at', null)
       .maybeSingle();
 

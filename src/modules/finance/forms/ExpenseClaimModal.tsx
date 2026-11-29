@@ -455,12 +455,8 @@ export function ExpenseClaimModal({
       } catch {}
     }
     if (!validEmployeeId) {
-      try {
-        const { data: firstEmp } = await supabase.from('flwdsk_employees').select('id').is('deleted_at', null).limit(1).maybeSingle();
-        if (firstEmp?.id) validEmployeeId = firstEmp.id;
-      } catch {}
+      throw new Error('Could not resolve your employee profile. Please sign out and log back in before submitting an expense.');
     }
-    if (!validEmployeeId && isUuid(user?.id)) validEmployeeId = user!.id;
 
     const isCeo = user?.role?.toUpperCase() === 'CEO';
     const resolvedBatchId = item.categoryType === 'Training Expense'
@@ -482,15 +478,14 @@ export function ExpenseClaimModal({
       insertPayload.approved_at = new Date().toISOString();
     }
 
-    try {
-      const { error: insertError } = await supabase.from('flwdsk_expense_claims').insert(insertPayload);
-      if (insertError) {
-        const retryPayload = { ...insertPayload };
-        delete retryPayload.id;
-        await supabase.from('flwdsk_expense_claims').insert(retryPayload);
+    const { error: insertError } = await supabase.from('flwdsk_expense_claims').insert(insertPayload);
+    if (insertError) {
+      const retryPayload = { ...insertPayload };
+      delete retryPayload.id;
+      const { error: retryError } = await supabase.from('flwdsk_expense_claims').insert(retryPayload);
+      if (retryError) {
+        throw new Error(retryError.message || 'Could not save expense claim to database.');
       }
-    } catch (dbErr) {
-      console.warn('Supabase expense claim insert exception:', dbErr);
     }
 
     // Always persist to localStorage

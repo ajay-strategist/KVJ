@@ -96,7 +96,7 @@ CREATE TABLE public.flwdsk_employees (
   role                  public.user_role NOT NULL DEFAULT 'EMPLOYEE',
   username              TEXT,
   must_change_password  BOOLEAN NOT NULL DEFAULT FALSE,
-  status                TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','suspended','terminated')),
+  status                TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','on_notice','suspended','terminated')),
   created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
   created_by            UUID,

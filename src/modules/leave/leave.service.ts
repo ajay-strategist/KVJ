@@ -9,6 +9,7 @@ import { googleIntegration } from '../../shared/integration/google';
 import { calculateEarnedLeaveAllocation } from '../../shared/utils/leaveAccrual';
 import { supabase } from '../../shared/integration/supabase';
 import { calculateWorkingDays } from './utils/working-days';
+import { todayISO } from '../../shared/utils/date';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isUuid = (val?: string): boolean => !!val && UUID_RE.test(val);
@@ -98,33 +99,15 @@ export class LeaveService implements ILeaveService {
   async updateMedicalCertificate(leaveId: UUID, medicalCertUrl: string): Promise<Result<LeaveRecord>> {
     try {
       const existing = await this.repo.findById(leaveId);
-      if (existing) {
-        const actor: Actor = { id: existing.employeeId, role: 'Employee' };
-        const updated = await this.repo.update(leaveId, { medicalCertUrl }, actor);
-        return Ok(updated);
+      if (!existing) {
+        return Err(AppError.notFound('Leave record not found'));
       }
-    } catch (e) {
-      console.warn('Supabase updateMedicalCertificate warning:', e);
+      const actor: Actor = { id: existing.employeeId, role: 'Employee' };
+      const updated = await this.repo.update(leaveId, { medicalCertUrl }, actor);
+      return Ok(updated);
+    } catch (e: any) {
+      return Err(AppError.internal(e?.message || 'Failed to update medical certificate'));
     }
-    const ts = new Date().toISOString();
-    return Ok({
-      id: leaveId,
-      employeeId: 'emp-user',
-      leaveType: 'Medical Leave',
-      startDate: ts.slice(0, 10),
-      endDate: ts.slice(0, 10),
-      reason: 'Medical leave certificate attached',
-      halfDay: false,
-      status: 'pending',
-      medicalCertUrl,
-      currentStep: 'ReportingManager',
-      createdAt: ts,
-      updatedAt: ts,
-      createdBy: null,
-      updatedBy: null,
-      deletedAt: null,
-      deletedBy: null,
-    });
   }
 
   async listPendingApprovals(): Promise<Result<LeaveRecord[]>> {
@@ -146,8 +129,11 @@ export class LeaveService implements ILeaveService {
       // revisited in the Leaves / Approvals Queue modules.)
       const r = actor.role?.toUpperCase();
       const isApprover = r === 'ADMIN' || r === 'CEO' || r === 'MANAGER';
-      const nextStep = isApprover ? undefined : rec.currentStep;
-      const nextStatus = isApprover ? 'approved' : rec.status;
+      if (!isApprover) {
+        return Err(AppError.forbidden('Only Admin, CEO, or Manager can approve leave requests.'));
+      }
+      const nextStep = undefined;
+      const nextStatus = 'approved';
 
       const updated = await this.repo.update(
         leaveId,
@@ -184,6 +170,10 @@ export class LeaveService implements ILeaveService {
 
   async rejectLeave(leaveId: UUID, actor: Actor, notes?: string): Promise<Result<LeaveRecord>> {
     try {
+      const r = actor.role?.toUpperCase();
+      if (r !== 'ADMIN' && r !== 'CEO' && r !== 'MANAGER') {
+        return Err(AppError.forbidden('Only Admin, CEO, or Manager can reject leave requests.'));
+      }
       const rec = await this.repo.findById(leaveId);
       if (!rec) return Err(AppError.notFound('Leave record not found.'));
 
@@ -216,8 +206,11 @@ export class LeaveService implements ILeaveService {
       const isMgmt = r === 'ADMIN' || r === 'CEO' || r === 'MANAGER';
 
       if (!isMgmt) {
+        if (rec.employeeId !== actor.id) {
+          return Err(AppError.forbidden('You can only cancel your own leave requests.'));
+        }
         const now = new Date();
-        const todayStr = now.toISOString().slice(0, 10);
+        const todayStr = todayISO();
         const startDate = rec.startDate || '';
 
         if (startDate < todayStr) {

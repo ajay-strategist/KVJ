@@ -207,7 +207,8 @@ export function ExpenseAnalyticsPage() {
       // Fetch Employees
       const { data: empsData } = await supabase
         .from('flwdsk_employees')
-        .select('id, first_name, last_name, email, role');
+        .select('id, first_name, last_name, email, role')
+        .is('deleted_at', null);
 
       // Fetch Enrollments for exact live student counts
       const { data: enrollsData } = await supabase
@@ -308,9 +309,9 @@ export function ExpenseAnalyticsPage() {
           } catch { /* noop */ }
         }
 
-        // Match to batch
-        let matchedBatchId: string | undefined = undefined;
-        if (c.category === 'Training Expense') {
+        // Match to batch (prefer canonical batch_id FK, fallback to text match for legacy rows)
+        let matchedBatchId: string | undefined = c.batch_id || undefined;
+        if (!matchedBatchId && c.category === 'Training Expense') {
           for (const b of mappedBatches) {
             if (isBatchMatch(c.notes, b.code, b.training_name, b as any)) {
               matchedBatchId = b.id;
@@ -469,6 +470,9 @@ export function ExpenseAnalyticsPage() {
           }
         }
       }
+
+      // Exclude rejected and cancelled claims from analytics totals
+      if (['rejected', 'cancelled'].includes((c.status || '').toLowerCase())) return false;
 
       // Date Range filter
       if (!isInDateRange(c.expenseDate)) return false;
