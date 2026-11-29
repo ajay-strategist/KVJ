@@ -67,7 +67,7 @@ export function useAttendance() {
     return { hours, attendancePct: attendancePercent(present, total) };
   }, [monthRecords]);
 
-  const clockIn = useCallback(async (workType: WorkSessionType) => {
+  const clockIn = useCallback(async (workType: WorkSessionType, batchId?: string) => {
     if (!user) return { ok: false, error: 'Unauthenticated' };
     if (!UUID_RE.test(user.id)) return { ok: false, error: SESSION_ERR };
     setLoading(true);
@@ -77,7 +77,7 @@ export function useAttendance() {
     } catch {
       console.warn('Geolocation failed. Clocking in without coordinates.');
     }
-    const res = await service.clockIn(user.id, workType, geo);
+    const res = await service.clockIn(user.id, workType, geo, batchId);
     setLoading(false);
     if (res.ok) {
       setRecord(res.value);

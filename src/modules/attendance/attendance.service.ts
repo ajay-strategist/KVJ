@@ -5,6 +5,7 @@ import type { Actor, GeoPoint, UUID, DateRange } from '../../core/types';
 import { eventBus } from '../../core/event-bus';
 import { supabase } from '../../shared/integration/supabase';
 import { toCamelCaseObject } from '../../shared/integration/supabase-repository';
+import { resolveBatchId } from '../training/utils/batch-formatter';
 import {
   ATTENDANCE_REPOSITORY_TOKEN,
   type AttendanceRecord,
@@ -16,7 +17,7 @@ import {
 export interface IAttendanceService {
   getRecordForToday(employeeId: UUID): Promise<Result<AttendanceRecord | null>>;
   getHistory(employeeId: UUID, range: DateRange): Promise<Result<AttendanceRecord[]>>;
-  clockIn(employeeId: UUID, workType: WorkSessionType, geo?: GeoPoint): Promise<Result<AttendanceRecord>>;
+  clockIn(employeeId: UUID, workType: WorkSessionType, geo?: GeoPoint, batchId?: UUID): Promise<Result<AttendanceRecord>>;
   clockOut(employeeId: UUID, geo?: GeoPoint): Promise<Result<AttendanceRecord>>;
   startBreak(employeeId: UUID, reason?: string): Promise<Result<AttendanceRecord>>;
   endBreak(employeeId: UUID): Promise<Result<AttendanceRecord>>;
@@ -63,7 +64,7 @@ export class AttendanceService implements IAttendanceService {
     }
   }
 
-  async clockIn(employeeId: UUID, workType: WorkSessionType, geo?: GeoPoint): Promise<Result<AttendanceRecord>> {
+  async clockIn(employeeId: UUID, workType: WorkSessionType, geo?: GeoPoint, batchId?: UUID): Promise<Result<AttendanceRecord>> {
     try {
       const ts = nowIso();
       const date = todayStr();
@@ -83,6 +84,7 @@ export class AttendanceService implements IAttendanceService {
               id: this.uuid(),
               clockIn: ts,
               workType,
+              ...(batchId ? { batchId } : {}),
               clockInGeo: geo,
             },
           ],
@@ -109,6 +111,7 @@ export class AttendanceService implements IAttendanceService {
         id: this.uuid(),
         clockIn: ts,
         workType,
+        ...(batchId ? { batchId } : {}),
         clockInGeo: geo,
       };
 
@@ -579,6 +582,32 @@ export class AttendanceService implements IAttendanceService {
           clockOut: lastClockOut,
           notes: corr.reason || 'Approved Claim',
         });
+      }
+
+      // Resolve batch_id UUID for any Training sessions from flwdsk_batches
+      if (parsedSessions.some((s) => s.workType === 'Training' && !s.batchId)) {
+        try {
+          const { data: batchRows } = await supabase
+            .from('flwdsk_batches')
+            .select('id, code, batch_no, training_name')
+            .is('deleted_at', null);
+          if (batchRows && batchRows.length > 0) {
+            const normalizedBatches = batchRows.map((b: any) => ({
+              id: b.id,
+              code: b.code,
+              batchNo: b.batch_no,
+              trainingName: b.training_name,
+            }));
+            parsedSessions.forEach((s) => {
+              if (s.workType === 'Training' && !s.batchId) {
+                const resolved = resolveBatchId(normalizedBatches, s.notes) || resolveBatchId(normalizedBatches, corr.proposedValue);
+                if (resolved) s.batchId = resolved;
+              }
+            });
+          }
+        } catch (batchErr) {
+          console.warn('Could not resolve batchId for approved training session:', batchErr);
+        }
       }
 
       const calculatedMins = totalCalculatedMinutes > 0 ? totalCalculatedMinutes : 480;

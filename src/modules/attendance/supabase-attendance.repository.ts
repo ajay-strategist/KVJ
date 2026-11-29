@@ -17,6 +17,7 @@ export class SupabaseAttendanceRepository extends SupabaseRepository<AttendanceR
         clock_in: s.clockIn,
         clock_out: s.clockOut || null,
         work_type: s.workType || 'Office',
+        batch_id: s.batchId || null,
         notes: s.notes || null,
       }));
 
@@ -58,6 +59,7 @@ export class SupabaseAttendanceRepository extends SupabaseRepository<AttendanceR
           const s: WorkSession = {
             id: row.id,
             workType: row.work_type || 'Office',
+            batchId: row.batch_id || undefined,
             clockIn: row.clock_in,
             clockOut: row.clock_out || undefined,
             notes: row.notes || undefined,

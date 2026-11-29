@@ -22,6 +22,7 @@ import { useDialog } from '../../../shared/feedback/DialogProvider';
 
 import { googleIntegration } from '../../../shared/integration/google';
 import { ExpenseClaimModal, cleanBatchNameForDisplay } from '../forms/ExpenseClaimModal';
+import { resolveBatchId } from '../../training/utils/batch-formatter';
 import { TravelRatesModal, type TravelRate, DEFAULT_TRAVEL_RATES } from '../forms/TravelRatesModal';
 import { EditExpenseModal, type EditableExpense } from '../forms/EditExpenseModal';
 
@@ -641,6 +642,9 @@ export function ExpenseClaims() {
       const claimId = typeof globalThis.crypto?.randomUUID === 'function' ? globalThis.crypto.randomUUID() : undefined;
 
       const isCeo = user?.role?.toUpperCase() === 'CEO';
+      const resolvedBatchId = values.categoryType === 'Training Expense'
+        ? resolveBatchId(batches, (values.batchId as string) || (values.batch as string))
+        : undefined;
       const insertPayload: Record<string, any> = {
         amount,
         category: values.categoryType || 'Office Expense',
@@ -649,6 +653,9 @@ export function ExpenseClaims() {
         created_at: safeIsoDate,
         notes: notesJson,
       };
+      if (resolvedBatchId) {
+        insertPayload.batch_id = resolvedBatchId;
+      }
 
       if (claimId) {
         insertPayload.id = claimId;

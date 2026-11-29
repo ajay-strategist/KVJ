@@ -107,7 +107,7 @@ export interface TaskItem {
 interface AttendancePanelProps {
   record: AttendanceRecord | null;
   loading: boolean;
-  clockIn: (workType: WorkSessionType) => Promise<any>;
+  clockIn: (workType: WorkSessionType, batchId?: string) => Promise<any>;
   clockOut: (taskNote?: string) => Promise<any>;
   startBreak: (reason?: string, note?: string) => Promise<any>;
   endBreak: () => Promise<any>;
@@ -436,7 +436,10 @@ export const AttendancePanel = memo(function AttendancePanel({
 
   const handleCustomClockInSubmit = useCallback(async () => {
     const type = selectedMode === 'Training' ? `Training: ${selectedBatch}` : selectedMode === 'Remote' ? 'Work From Home' : 'Office';
-    const res = await clockIn(type as any);
+    const selectedBatchObj = selectedMode === 'Training'
+      ? availableBatches.find((b) => b.name === selectedBatch)
+      : undefined;
+    const res = await clockIn(type as any, selectedBatchObj?.id);
     if (res.ok) {
       toast({ variant: 'success', title: 'Clocked In', message: `Clocked in for ${type} (${locationStr})` });
       if (onActivityLog) onActivityLog(`Clocked in for ${type} (${locationStr})`, 'success');

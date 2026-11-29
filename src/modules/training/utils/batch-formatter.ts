@@ -157,3 +157,50 @@ export function formatBatchWithCourse(
   }
   return base;
 }
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Resolves a batch UUID (`id`) from either an existing UUID or a display/code label
+ * (including `"Training: <batch>"` prefixes). Returns `undefined` when no UUID match exists.
+ */
+export function resolveBatchId(
+  batches: Array<{
+    id?: string;
+    code?: string | null;
+    batchNo?: string | null;
+    trainingName?: string | null;
+    name?: string | null;
+  }> | undefined | null,
+  value: string | undefined | null
+): string | undefined {
+  if (!value || !batches || batches.length === 0) return undefined;
+  const raw = String(value).replace(/^Training:\s*/i, '').trim();
+  if (!raw) return undefined;
+
+  if (UUID_RE.test(raw)) {
+    const byId = batches.find((b) => b.id && b.id.toLowerCase() === raw.toLowerCase());
+    return byId?.id || raw;
+  }
+
+  const target = normalizeBatchCode(raw).toLowerCase();
+  const targetRaw = raw.toLowerCase();
+
+  const match = batches.find((b) => {
+    if (!b?.id || !UUID_RE.test(b.id)) return false;
+    const candidates = [
+      b.code ? normalizeBatchCode(b.code).toLowerCase() : '',
+      b.code ? cleanBatchCode(b.code, b.batchNo).toLowerCase() : '',
+      formatBatchWithCourse({
+        code: b.code ?? undefined,
+        batchNo: b.batchNo ?? undefined,
+        trainingName: b.trainingName ?? undefined,
+        name: b.name ?? undefined,
+      }).toLowerCase(),
+      b.name ? b.name.trim().toLowerCase() : '',
+    ];
+    return candidates.some((c) => c && (c === target || c === targetRaw));
+  });
+
+  return match?.id;
+}

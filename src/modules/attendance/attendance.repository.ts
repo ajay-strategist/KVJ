@@ -10,6 +10,7 @@ export interface WorkSession {
   clockIn: string;
   clockOut?: string;
   workType: WorkSessionType;
+  batchId?: UUID;
   notes?: string;
   clockInGeo?: GeoPoint;
   clockOutGeo?: GeoPoint;

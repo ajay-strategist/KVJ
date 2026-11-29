@@ -8,7 +8,7 @@ import { supabase } from '../../../shared/integration/supabase';
 import type { TravelRate } from './TravelRatesModal';
 import { parseExpenseDateToYMD, formatDisplayDateGB } from '../pages/ExpenseClaims';
 import { SearchableBatchSelect } from '../../../shared/components/SearchableBatchSelect';
-import { formatBatchWithCourse, cleanBatchCode } from '../../training/utils/batch-formatter';
+import { formatBatchWithCourse, cleanBatchCode, resolveBatchId } from '../../training/utils/batch-formatter';
 
 export function cleanBatchNameForDisplay(val?: string | null, batches?: Array<any>): string {
   if (!val || val === '—') return '—';
@@ -92,6 +92,7 @@ interface BatchExpenseItem {
   expenseDate: string;
   categoryType: 'Office Expense' | 'Training Expense';
   batchName: string;
+  batchId?: string;
   expenseType: string;
   vehicle: string;
   km: string;
@@ -188,6 +189,7 @@ export function ExpenseClaimModal({
   const [expenseDate, setExpenseDate] = useState<string>(todayStr);
   const [categoryType, setCategoryType] = useState<'Office Expense' | 'Training Expense'>('Office Expense');
   const [batchName, setBatchName] = useState<string>('');
+  const [batchId, setBatchId] = useState<string>('');
   const [expenseType, setExpenseType] = useState<string>('Self Travel');
   const [vehicle, setVehicle] = useState<string>('Bike');
   const [km, setKm] = useState<string>('');
@@ -334,6 +336,7 @@ export function ExpenseClaimModal({
     setExpenseDate(todayStr);
     setCategoryType('Office Expense');
     setBatchName('');
+    setBatchId('');
     setExpenseType('Self Travel');
     setVehicle('Bike');
     setKm('');
@@ -354,6 +357,7 @@ export function ExpenseClaimModal({
       expenseDate,
       categoryType,
       batchName: isTraining ? batchName : '',
+      batchId: isTraining ? (batchId || resolveBatchId(batches, batchName)) : undefined,
       expenseType,
       vehicle: isSelfTravel ? vehicle : '',
       km: isSelfTravel ? km : '',
@@ -459,6 +463,9 @@ export function ExpenseClaimModal({
     if (!validEmployeeId && isUuid(user?.id)) validEmployeeId = user!.id;
 
     const isCeo = user?.role?.toUpperCase() === 'CEO';
+    const resolvedBatchId = item.categoryType === 'Training Expense'
+      ? (item.batchId || resolveBatchId(batches, item.batchName))
+      : undefined;
     const insertPayload: Record<string, any> = {
       amount: item.resolvedAmount,
       category: item.categoryType || 'Office Expense',
@@ -467,6 +474,7 @@ export function ExpenseClaimModal({
       created_at: safeIsoDate,
       notes: notesPayload,
     };
+    if (resolvedBatchId) insertPayload.batch_id = resolvedBatchId;
     if (claimId) insertPayload.id = claimId;
     if (validEmployeeId) insertPayload.employee_id = validEmployeeId;
     if (isCeo) {
@@ -532,7 +540,19 @@ export function ExpenseClaimModal({
     setSubmitting(true);
     try {
       await saveOneClaim(
-        { expenseDate, categoryType, batchName: isTraining ? batchName : '', expenseType, vehicle, km, route, amount, notes, resolvedAmount: finalAmount },
+        {
+          expenseDate,
+          categoryType,
+          batchName: isTraining ? batchName : '',
+          batchId: isTraining ? (batchId || resolveBatchId(batches, batchName)) : undefined,
+          expenseType,
+          vehicle,
+          km,
+          route,
+          amount,
+          notes,
+          resolvedAmount: finalAmount,
+        },
         receiptFile,
         isSelfTravel,
         activeRate
@@ -648,6 +668,7 @@ export function ExpenseClaimModal({
                 onChange={(id, b) => {
                   const label = b ? formatBatchWithCourse(b) : id;
                   setBatchName(label);
+                  setBatchId(b?.id || resolveBatchId(batches, id) || '');
                 }}
                 placeholder="Select Training Batch..."
               />

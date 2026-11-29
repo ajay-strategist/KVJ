@@ -386,7 +386,7 @@ const BatchCard = memo(function BatchCard({
         gridTemplateColumns: '1fr 280px',
         gap: 16,
         marginBottom: 18,
-        alignItems: 'stretch',
+        alignItems: 'start',
       }}
       onClick={() => onSelect(vm.id)}
     >
@@ -629,7 +629,7 @@ const BatchCard = memo(function BatchCard({
           flexDirection: 'column',
           justifyContent: 'space-between',
           boxShadow: 'var(--e1)',
-          maxHeight: 280,
+          maxHeight: 205,
           boxSizing: 'border-box',
         }}
       >
@@ -687,7 +687,7 @@ const BatchCard = memo(function BatchCard({
             <ul style={{
               listStyle: 'none', margin: 0, padding: 0,
               display: 'flex', flexDirection: 'column', gap: 8,
-              overflowY: 'auto', maxHeight: 210, paddingRight: 4,
+              overflowY: 'auto', maxHeight: 138, paddingRight: 4,
             }}>
               {visibleChecklist.map((task) => (
                 <li key={task.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

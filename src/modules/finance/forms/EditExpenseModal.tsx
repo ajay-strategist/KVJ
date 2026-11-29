@@ -5,7 +5,7 @@ import { useNotifications } from '../../../shared/notifications/NotificationProv
 import { supabase } from '../../../shared/integration/supabase';
 import type { TravelRate } from './TravelRatesModal';
 import { SearchableBatchSelect } from '../../../shared/components/SearchableBatchSelect';
-import { formatBatchWithCourse, cleanBatchCode } from '../../training/utils/batch-formatter';
+import { formatBatchWithCourse, cleanBatchCode, resolveBatchId } from '../../training/utils/batch-formatter';
 
 export interface EditableExpense {
   id: string;
@@ -55,6 +55,7 @@ export function EditExpenseModal({
   const [categoryType, setCategoryType] = useState<'Office Expense' | 'Training Expense'>('Office Expense');
   const [expenseType, setExpenseType] = useState<string>('Self Travel');
   const [batchName, setBatchName] = useState<string>('');
+  const [batchId, setBatchId] = useState<string>('');
   const [vehicle, setVehicle] = useState<string>('Car');
   const [km, setKm] = useState<string>('');
   const [route, setRoute] = useState<string>('');
@@ -192,9 +193,13 @@ export function EditExpenseModal({
         userNotes: notes.trim(),
       };
 
+      const resolvedBatchId = isTraining
+        ? (batchId || resolveBatchId(batches as any, batchName))
+        : null;
       const updates: Record<string, any> = {
         amount: numericAmount,
         category: categoryType,
+        batch_id: resolvedBatchId || null,
         status: status.toLowerCase(),
         notes: JSON.stringify(notesObj),
         updated_at: new Date().toISOString(),
@@ -340,6 +345,7 @@ export function EditExpenseModal({
               onChange={(id, b) => {
                 const label = b ? formatBatchWithCourse(b) : id;
                 setBatchName(label);
+                setBatchId(b?.id || resolveBatchId(batches as any, id) || '');
               }}
               placeholder="Select Training Batch..."
             />
