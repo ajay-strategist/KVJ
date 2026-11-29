@@ -13,15 +13,15 @@ import {
 import { supabase } from '../shared/integration/supabase';
 
 describe('Standardized 5-Part Batch Code Utility', () => {
-  it('generates canonical COLLEGE_CODE - PROGRAM - ACADEMIC_YEAR - BATCH_NO - COURSE_CODE', () => {
+  it('generates canonical College Code - Program - Academic Year - Batch No - Course', () => {
     const code = generateStandardBatchCode({
-      collegeCode: ' abc ',
-      program: 'bcom   self',
+      collegeCode: ' SIMS ',
+      program: '1   MBA',
       academicYear: '2026-2027',
-      batchNo: 'batch 1',
-      courseCode: 'excel',
+      batchNo: 'Batch 2',
+      courseCode: 'Excel Expert 365',
     });
-    expect(code).toBe('ABC - BCOM SELF - 2026-2027 - BATCH 1 - EXCEL');
+    expect(code).toBe('SIMS - 1 MBA - 2026-2027 - Batch 2 - Excel Expert 365');
   });
 
   it('matches live UI preview (allowPartial) with saved code when all segments are filled', () => {
@@ -30,28 +30,28 @@ describe('Standardized 5-Part Batch Code Utility', () => {
       program: '1 MBA',
       academicYear: '2026-2027',
       batchNo: 'Batch 3',
-      courseCode: 'BA-101',
+      courseCode: 'Business Analytics',
     };
     const preview = generateStandardBatchCode(input, { allowPartial: true });
     const saved = generateStandardBatchCode(input);
     expect(preview).toBe(saved);
-    expect(saved).toBe('MIM - 1 MBA - 2026-2027 - BATCH 3 - BA-101');
+    expect(saved).toBe('MIM - 1 MBA - 2026-2027 - Batch 3 - Business Analytics');
   });
 
-  it('normalizes whitespace and casing consistently and detects duplicate batch codes', () => {
+  it('normalizes whitespace while preserving proper casing and detects duplicate batch codes', () => {
     const existing = [
-      { id: 'b-1', code: 'ABC - BCOM SELF - 2026-2027 - BATCH 1 - EXCEL', deletedAt: null },
-      { id: 'b-2', code: 'ABC - BCOM SELF - 2026-2027 - BATCH 2 - EXCEL', deletedAt: '2026-11-01T00:00:00Z' },
+      { id: 'b-1', code: 'ABC - BCOM Self - 2026-2027 - Batch 1 - Excel Expert 365', deletedAt: null },
+      { id: 'b-2', code: 'ABC - BCOM Self - 2026-2027 - Batch 2 - Excel Expert 365', deletedAt: '2026-11-01T00:00:00Z' },
     ];
 
-    expect(normalizeCodeSegment('  sjcet  (Copy) ')).toBe('SJCET');
-    expect(normalizeBatchCode('abc  -  bcom self - 2026-2027 - batch 1 - excel')).toBe(
-      'ABC - BCOM SELF - 2026-2027 - BATCH 1 - EXCEL'
+    expect(normalizeCodeSegment('  SJCET  (Copy) ')).toBe('SJCET');
+    expect(normalizeBatchCode('ABC  -  BCOM Self - 2026-2027 - Batch 1 - Excel Expert 365')).toBe(
+      'ABC - BCOM Self - 2026-2027 - Batch 1 - Excel Expert 365'
     );
 
     // Active duplicate is detected regardless of case/spacing
     expect(
-      isDuplicateBatchCode('  abc -  bcom self - 2026-2027 - batch 1 - excel ', existing)
+      isDuplicateBatchCode('  abc -  bcom self - 2026-2027 - batch 1 - excel expert 365 ', existing)
     ).toBe(true);
 
     // Editing the same batch ID is allowed
@@ -72,7 +72,11 @@ describe('TrainingService Batch Code Uniqueness & UUID Preservation', () => {
   function makeMockService(existingByCode: Record<string, any> = {}) {
     const noop = async () => ({});
     const batchRepo: any = {
-      findByCode: vi.fn(async (code: string) => existingByCode[normalizeBatchCode(code)] ?? null),
+      findByCode: vi.fn(async (code: string) => {
+        const key = normalizeBatchCode(code).toLowerCase();
+        const hit = Object.entries(existingByCode).find(([k]) => normalizeBatchCode(k).toLowerCase() === key);
+        return hit ? hit[1] : null;
+      }),
       create: vi.fn(async (data: any) => ({
         id: '22222222-2222-4222-8222-222222222222',
         ...data,
@@ -103,8 +107,8 @@ describe('TrainingService Batch Code Uniqueness & UUID Preservation', () => {
         college: 'ABC College',
         program: 'BCOM SELF',
         academicYear: '2026-2027',
-        batchNo: 'Batch 1',
-        code: 'abc - bcom self - 2026-2027 - batch 1 - excel',
+        batchNo: 'Batch 2',
+        code: 'SIMS  -  1 MBA - 2026-2027 - Batch 2 - Excel Expert 365',
       },
       actor
     );
@@ -112,7 +116,7 @@ describe('TrainingService Batch Code Uniqueness & UUID Preservation', () => {
     expect(res.ok).toBe(true);
     if (res.ok) {
       expect(res.value.id).toBe('22222222-2222-4222-8222-222222222222');
-      expect(res.value.code).toBe('ABC - BCOM SELF - 2026-2027 - BATCH 1 - EXCEL');
+      expect(res.value.code).toBe('SIMS - 1 MBA - 2026-2027 - Batch 2 - Excel Expert 365');
       expect(res.value.collegeId).toBe('col-uuid-1');
       expect(res.value.courseId).toBe('crs-uuid-1');
     }

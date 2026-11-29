@@ -19,20 +19,19 @@ export function normalizeCodeSegment(val: string | undefined | null): string {
   return String(val)
     .replace(/(\s*-\s*Copy|\s*\(Copy\))+/gi, '')
     .replace(/\s+/g, ' ')
-    .trim()
-    .toUpperCase();
+    .trim();
 }
 
 /**
- * Normalizes a full batch code string for consistent storage & uniqueness comparison.
- * Standardizes separator spacing (" - "), collapses whitespace, and uppercases.
+ * Normalizes a full batch code string for consistent storage & display.
+ * Standardizes separator spacing (" - ") and collapses whitespace while preserving proper casing.
  */
 export function normalizeBatchCode(code: string | undefined | null): string {
   if (!code) return '';
   return String(code)
     .replace(/(\s*-\s*Copy|\s*\(Copy\))+/gi, '')
     .split(/\s+-\s+/)
-    .map((part) => part.replace(/\s+/g, ' ').trim().toUpperCase())
+    .map((part) => part.replace(/\s+/g, ' ').trim())
     .filter(Boolean)
     .join(' - ');
 }
@@ -88,12 +87,12 @@ export function isDuplicateBatchCode(
   existingBatches: Array<{ id?: string; code?: string | null; deletedAt?: string | null }>,
   excludeBatchId?: string
 ): boolean {
-  const normalizedCandidate = normalizeBatchCode(candidateCode);
+  const normalizedCandidate = normalizeBatchCode(candidateCode).toLowerCase();
   if (!normalizedCandidate) return false;
   return existingBatches.some((b) => {
     if (!b || b.deletedAt) return false;
     if (excludeBatchId && b.id === excludeBatchId) return false;
-    return normalizeBatchCode(b.code) === normalizedCandidate;
+    return normalizeBatchCode(b.code).toLowerCase() === normalizedCandidate;
   });
 }
 
@@ -110,7 +109,7 @@ export function cleanBatchCode(code: string | undefined | null, batchNo?: string
   }
 
   return cleaned
-    .replace(/\s*-\s*/g, ' - ')
+    .replace(/\s+-\s+/g, ' - ')
     .replace(/\s+/g, ' ')
     .trim();
 }

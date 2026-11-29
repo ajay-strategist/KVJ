@@ -97,17 +97,14 @@ export function toCardVM(b: Batch, courses: Course[], trainers: Employee[]): Bat
   const batchNo = rawBatchNo || (b.code?.match(/Batch\s*\d+/i)?.[0]) || (b.code && !b.code.includes('-') ? b.code : '—');
 
   const cleanedExisting = cleanBatchCode(b.code, b.batchNo);
-  const isAlready5Part = cleanedExisting.split(' - ').length >= 5;
   const generated = generateStandardBatchCode({
     collegeCode: (b as any).collegeCode || college,
     program,
     academicYear,
     batchNo,
-    courseCode: course?.code || courseTitle,
+    courseCode: course?.title || courseTitle || course?.code,
   });
-  const batchCode = isAlready5Part
-    ? normalizeBatchCode(cleanedExisting)
-    : generated || cleanedExisting || (b.trainingName || 'Batch');
+  const batchCode = generated || normalizeBatchCode(cleanedExisting) || cleanedExisting || (b.trainingName || 'Batch');
 
   return {
     id:            b.id,

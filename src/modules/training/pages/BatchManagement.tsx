@@ -715,7 +715,7 @@ export function BatchManagement() {
       program,
       academicYear,
       batchNo,
-      courseCode: selectedCourse.code || selectedCourse.title,
+      courseCode: selectedCourse.title || selectedCourse.code,
     });
 
     if (!standardizedCode) {
@@ -816,7 +816,7 @@ export function BatchManagement() {
       program,
       academicYear,
       batchNo,
-      courseCode: course.code || course.title,
+      courseCode: course.title || course.code,
     });
 
     if (!updatedCode) {
@@ -1074,7 +1074,7 @@ export function BatchManagement() {
                     program: newBatchForm.collegeCourse,
                     academicYear: newBatchForm.academicYear,
                     batchNo: newBatchForm.batchName,
-                    courseCode: courses.find((c) => c.id === newBatchForm.selectedCourseId)?.code,
+                    courseCode: courses.find((c) => c.id === newBatchForm.selectedCourseId)?.title || courses.find((c) => c.id === newBatchForm.selectedCourseId)?.code,
                   },
                   { allowPartial: true }
                 )}
@@ -1283,7 +1283,7 @@ export function BatchManagement() {
                     program: editBatchForm.collegeCourse,
                     academicYear: editBatchForm.academicYear,
                     batchNo: editBatchForm.batchName,
-                    courseCode: courses.find((c) => c.id === editBatchForm.selectedCourseId)?.code,
+                    courseCode: courses.find((c) => c.id === editBatchForm.selectedCourseId)?.title || courses.find((c) => c.id === editBatchForm.selectedCourseId)?.code,
                   },
                   { allowPartial: true }
                 )}
