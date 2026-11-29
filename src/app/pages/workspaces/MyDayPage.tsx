@@ -248,7 +248,7 @@ export const AttendancePanel = memo(function AttendancePanel({
       // the batch's current Batch-No field, so each batch shows its correct,
       // distinct number (matches Batch Management). This is the single canonical
       // batch label used everywhere.
-      const cleanCode = cleanBatchCode(b.code, b.batchNo);
+      const cleanCode = formatBatchWithCourse(b, courseObj?.title);
       const name = cleanCode || b.trainingName || 'Training Batch';
 
       const isCalendarAssignedToday = Boolean(

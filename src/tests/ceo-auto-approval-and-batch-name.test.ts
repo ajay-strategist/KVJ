@@ -20,9 +20,9 @@ describe('formatBatchWithCourse utility', () => {
       trainingName: 'Business Analytics',
     };
 
-    expect(formatBatchWithCourse(batch1)).toBe('SJCET - 2 MBA - Batch 1 — Excel Expert 365');
-    expect(formatBatchWithCourse(batch2)).toBe('SJCET - 2 MBA - Batch 1 — Data Analytics');
-    expect(formatBatchWithCourse(batch3)).toBe('SJCET - MBA - Batch 1 — Business Analytics');
+    expect(formatBatchWithCourse(batch1)).toBe('SJCET - 2 MBA - Batch 1 - Excel Expert 365');
+    expect(formatBatchWithCourse(batch2)).toBe('SJCET - 2 MBA - Batch 1 - Data Analytics');
+    expect(formatBatchWithCourse(batch3)).toBe('SJCET - MBA - Batch 1 - Business Analytics');
   });
 
   it('does not duplicate course title if already included in base name', () => {
@@ -61,10 +61,10 @@ describe('cleanBatchNameForDisplay with course enrichment', () => {
 
   it('enriches raw batch code with course title when matching batch exists', () => {
     expect(cleanBatchNameForDisplay('SJCET - 2 MBA - Batch 1', batches)).toBe(
-      'SJCET - 2 MBA - Batch 1 — Excel Expert 365'
+      'SJCET - 2 MBA - Batch 1 - Excel Expert 365'
     );
     expect(cleanBatchNameForDisplay('MIM - BCOM - Batch 1', batches)).toBe(
-      'MIM - BCOM - Batch 1 — Data Analytics'
+      'MIM - BCOM - Batch 1 - Data Analytics'
     );
   });
 
@@ -76,7 +76,7 @@ describe('cleanBatchNameForDisplay with course enrichment', () => {
 
   it('cleans legacy prefixes properly', () => {
     expect(cleanBatchNameForDisplay('Batch (SJCET - 2 MBA - Batch 1)', batches)).toBe(
-      'SJCET - 2 MBA - Batch 1 — Excel Expert 365'
+      'SJCET - 2 MBA - Batch 1 - Excel Expert 365'
     );
   });
 
@@ -101,7 +101,7 @@ describe('cleanBatchNameForDisplay with course enrichment', () => {
     // Selecting or passing MIM - UG - Batch 1 must NEVER falsely match STC - UG - Batch 1
     expect(
       cleanBatchNameForDisplay('MIM - UG - Batch 1', multiBatchesSameCourse)
-    ).toBe('MIM - UG - Batch 1 — Business Analytics');
+    ).toBe('MIM - UG - Batch 1 - Business Analytics');
 
     expect(
       cleanBatchNameForDisplay('MIM - UG - Batch 1 — Business Analytics', multiBatchesSameCourse)
@@ -109,7 +109,7 @@ describe('cleanBatchNameForDisplay with course enrichment', () => {
 
     expect(
       cleanBatchNameForDisplay('STC - UG - Batch 1', multiBatchesSameCourse)
-    ).toBe('STC - UG - Batch 1 — Business Analytics');
+    ).toBe('STC - UG - Batch 1 - Business Analytics');
   });
 });
 

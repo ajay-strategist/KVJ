@@ -547,8 +547,8 @@ export function AttendanceLogPage() {
       candidate = wt.substring(9).trim();
     }
     if (!candidate && rawNotes) {
-      // Bracketed tag: [Training: Batch Name] or [Training: Batch Name - extra]
-      const bracketMatch = rawNotes.match(/\[(?:Training|Batch):\s*([^\]\-]+?)(?:\s*-\s*[^\]]+)?\]/i);
+      // Bracketed tag: [Training: Batch Name] (strip optional trailing " - note" only after Batch N or if not part of code)
+      const bracketMatch = rawNotes.match(/\[(?:Training|Batch):\s*([^\]]+)\]/i);
       if (bracketMatch && bracketMatch[1].trim()) {
         candidate = bracketMatch[1].trim();
       }
@@ -591,6 +591,11 @@ export function AttendanceLogPage() {
       const lowerCandidate = candidate.toLowerCase();
       const cleanCandidate = cleanBatchCode(candidate).toLowerCase();
 
+      const candParts = cleanCandidate.split(/\s+-\s+/).map((p) => p.trim()).filter(Boolean);
+      const candCollege = candParts[0] || '';
+      const candBatchNo = cleanCandidate.match(/batch\s*\d+/i)?.[0]?.toLowerCase() || '';
+      const candProg = candParts[1] && !/^20\d{2}/.test(candParts[1]) && !/^batch\b/i.test(candParts[1]) ? candParts[1] : '';
+
       foundBatch = safeBatches.find((b) => {
         if (!b) return false;
         if (b.id && b.id.toLowerCase() === lowerCandidate) return true;
@@ -601,6 +606,16 @@ export function AttendanceLogPage() {
         const cleanB = cleanBatchCode(b.code, b.batchNo).toLowerCase();
         if (cleanB && (cleanB === cleanCandidate || cleanB === lowerCandidate)) return true;
         if (cleanCandidate && cleanB && (cleanB.includes(cleanCandidate) || cleanCandidate.includes(cleanB))) return true;
+
+        // Match legacy short labels like "MIM - 1 MBA - Batch 1" against canonical 5-part batch
+        if (candCollege && candBatchNo) {
+          const bCollege = (b.college || cleanB.split(' - ')[0] || '').trim().toLowerCase();
+          const bBatchNo = (b.batchNo || cleanB.match(/batch\s*\d+/i)?.[0] || '').trim().toLowerCase();
+          const bProg = (b.program || cleanB.split(' - ')[1] || '').trim().toLowerCase();
+          if (bCollege === candCollege && bBatchNo === candBatchNo && (!candProg || bProg === candProg)) {
+            return true;
+          }
+        }
         return false;
       });
 

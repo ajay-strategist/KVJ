@@ -146,14 +146,43 @@ export function formatBatchWithCourse(
     name?: string;
     college?: string;
     program?: string;
+    academicYear?: string;
   } | null,
   courseTitle?: string
 ): string {
   if (!batch) return 'Training Batch';
-  const base = cleanBatchCode(batch.code, batch.batchNo) || batch.name || 'Batch';
+
   const course = (batch.trainingName || courseTitle || '').trim();
+  const rawCode = cleanBatchCode(batch.code, batch.batchNo)
+    .replace(/\b(20\d{2})\s*-\s*(20\d{2})\b/g, '$1-$2');
+  const codeParts = rawCode ? rawCode.split(/\s+-\s+/).map((p) => p.trim()).filter(Boolean) : [];
+
+  // Prefer canonical 5-part proper-case format:
+  // College - Program - Academic Year - Batch No - Course
+  const college = (batch.college || codeParts[0] || '').trim();
+  const program = (
+    batch.program ||
+    (codeParts[1] && !/^20\d{2}/.test(codeParts[1]) && !/^batch\b/i.test(codeParts[1]) ? codeParts[1] : '')
+  ).trim();
+  const yearFromCode = codeParts.find((p) => /^20\d{2}-20\d{2}$/.test(p)) || '';
+  const academicYear = (batch.academicYear || yearFromCode || '').replace(/\s*-\s*/, '-').trim();
+  const batchNoFromCode = codeParts.find((p) => /^batch\s*\d+/i.test(p)) || '';
+  const batchNo = (batch.batchNo || batchNoFromCode || '').trim();
+  const coursePart = (course || (codeParts.length >= 5 ? codeParts[4] : '') || '').trim();
+
+  if (college && program && academicYear && batchNo && coursePart) {
+    return `${college} - ${program} - ${academicYear} - ${batchNo} - ${coursePart}`;
+  }
+
+  if (codeParts.length >= 5) {
+    const normalizedParts = [...codeParts];
+    if (coursePart) normalizedParts[4] = coursePart;
+    return normalizedParts.slice(0, 5).join(' - ');
+  }
+
+  const base = rawCode || batch.name || 'Batch';
   if (course && !base.toLowerCase().includes(course.toLowerCase())) {
-    return `${base} — ${course}`;
+    return `${base} - ${course}`;
   }
   return base;
 }
