@@ -2140,15 +2140,19 @@ export function AttendanceLogPage() {
                           ₹ {exp.amount.toFixed(2)}
                         </td>
                         <td style={{ padding: 10 }}>
-                          {exp.receipt ? (
-                            <a href={exp.receipt} target="_blank" rel="noreferrer" style={{ color: 'var(--brand)', textDecoration: 'none', fontSize: 12, fontWeight: 600 }}>
-                              📎 View Receipt
-                            </a>
-                          ) : exp.type === 'Self Travel' ? (
-                            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>KM Auto-Calc</span>
-                          ) : (
-                            <span style={{ fontSize: 12, color: 'var(--status-danger)', fontWeight: 600 }}>No Receipt</span>
-                          )}
+                          {(() => {
+                            const r = typeof exp.receipt === 'string' ? exp.receipt.trim() : '';
+                            const hasRealReceipt =
+                              Boolean(r) &&
+                              !/^(uploaded proof|no receipt attached|no receipt|none|n\/a|-|—)$/i.test(r);
+                            return hasRealReceipt ? (
+                              <a href={r} target="_blank" rel="noreferrer" style={{ color: 'var(--brand)', textDecoration: 'none', fontSize: 12, fontWeight: 600 }}>
+                                📎 View Receipt
+                              </a>
+                            ) : (
+                              <span style={{ fontSize: 12, color: 'var(--status-danger)', fontWeight: 600 }}>No Receipt</span>
+                            );
+                          })()}
                         </td>
                         <td style={{ padding: 10 }}>
                           <Badge tone={exp.status === 'approved' ? 'success' : exp.status === 'rejected' ? 'danger' : 'warning'}>
