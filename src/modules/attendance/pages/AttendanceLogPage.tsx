@@ -612,7 +612,14 @@ export function AttendanceLogPage() {
           const bCollege = (b.college || cleanB.split(' - ')[0] || '').trim().toLowerCase();
           const bBatchNo = (b.batchNo || cleanB.match(/batch\s*\d+/i)?.[0] || '').trim().toLowerCase();
           const bProg = (b.program || cleanB.split(' - ')[1] || '').trim().toLowerCase();
-          if (bCollege === candCollege && bBatchNo === candBatchNo && (!candProg || bProg === candProg)) {
+          const candCourse = candParts.length >= 5 ? candParts[4].toLowerCase() : '';
+          const bCourse = (b.trainingName || '').trim().toLowerCase();
+          if (
+            bCollege === candCollege &&
+            bBatchNo === candBatchNo &&
+            (!candProg || bProg === candProg) &&
+            (!candCourse || !bCourse || bCourse.includes(candCourse) || candCourse.includes(bCourse))
+          ) {
             return true;
           }
         }
