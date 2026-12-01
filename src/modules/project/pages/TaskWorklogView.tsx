@@ -131,7 +131,11 @@ export function TaskWorklogView({
         .catch(() => {});
     };
     load();
-    const iv = window.setInterval(load, 15000);
+    const iv = window.setInterval(() => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        load();
+      }
+    }, 30000);
     return () => { active = false; window.clearInterval(iv); };
   }, [listSessions]);
 

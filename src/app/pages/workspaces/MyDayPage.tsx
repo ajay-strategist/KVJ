@@ -2204,10 +2204,25 @@ export function MyDayPage() {
     }
 
     loadSessions();
-    const interval = setInterval(loadSessions, 5000);
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        loadSessions();
+      }
+    }, 25000);
+    const onVisible = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        loadSessions();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisible);
+    }
     return () => {
       isSubscribed = false;
       clearInterval(interval);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisible);
+      }
     };
   }, [user?.id]);
 

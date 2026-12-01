@@ -203,8 +203,25 @@ export function EmployeeDirectory({ defaultTabId = 'directory' }: { defaultTabId
       }
     }
     loadStatusInfo();
-    const interval = setInterval(loadStatusInfo, 5000);
-    return () => clearInterval(interval);
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        loadStatusInfo();
+      }
+    }, 25000);
+    const onVisible = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        loadStatusInfo();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisible);
+    }
+    return () => {
+      clearInterval(interval);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisible);
+      }
+    };
   }, [employees]);
 
   const isEmployeeInTraining = (emp: Employee): string | null => {

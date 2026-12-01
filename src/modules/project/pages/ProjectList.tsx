@@ -172,7 +172,11 @@ export function ProjectList({
       }
     };
     fetchTaskSessions();
-    const interval = window.setInterval(fetchTaskSessions, 15000);
+    const interval = window.setInterval(() => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        fetchTaskSessions();
+      }
+    }, 30000);
     return () => {
       active = false;
       window.clearInterval(interval);
