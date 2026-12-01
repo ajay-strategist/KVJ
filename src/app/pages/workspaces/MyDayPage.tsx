@@ -2489,7 +2489,7 @@ export function MyDayPage() {
 
         const taskSessions = (userDbSessions || []).filter((s) => s.task_id === t.id);
         const dbRunningSession = taskSessions.find((s) => s.status === 'running' && !s.end_time);
-        const isExplicitlyPaused = stored?.active === false || t.status === 'todo';
+        const isExplicitlyPaused = !dbRunningSession && (stored?.active === false || t.status === 'todo');
         const isExplicitlyDoneOrReview = underReview || isApproved;
 
         let isDbRunning = false;
