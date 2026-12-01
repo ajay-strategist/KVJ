@@ -2190,10 +2190,11 @@ export function MyDayPage() {
       try {
         const { data } = await supabase
           .from('flwdsk_task_work_sessions')
-          .select('*')
+          .select('id, task_id, employee_id, status, start_time, end_time, duration_minutes, notes, created_at')
           .eq('employee_id', userId)
           .is('deleted_at', null)
-          .order('start_time', { ascending: false });
+          .order('start_time', { ascending: false })
+          .limit(500);
 
         if (isSubscribed && data) {
           setUserDbSessions(data);

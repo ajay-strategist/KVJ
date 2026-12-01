@@ -139,62 +139,53 @@ export function EmployeeDirectory({ defaultTabId = 'directory' }: { defaultTabId
           setTodayBreakRecords([]);
         }
 
-        // Fetch today's scheduled training sessions from calendar
-        const { data: calSessions } = await supabase
-          .from('flwdsk_calendar_sessions')
-          .select('*')
-          .eq('date', todayStr)
-          .is('deleted_at', null);
-        if (calSessions) {
-          setTodayCalendarSessions(calSessions);
-        }
+        // Fetch independent status datasets in parallel to minimize round-trip latency
+        const [
+          { data: calSessions },
+          { data: batchesData },
+          { data: taskData },
+          { data: sessData },
+          { data: todaySess },
+          { data: leaveData },
+        ] = await Promise.all([
+          supabase
+            .from('flwdsk_calendar_sessions')
+            .select('id, batch_id, trainer_id, date')
+            .eq('date', todayStr)
+            .is('deleted_at', null),
+          supabase
+            .from('flwdsk_batches')
+            .select('id, code, training_name, college')
+            .is('deleted_at', null),
+          supabase
+            .from('flwdsk_tasks')
+            .select('id, title, status, assignee_id, project_id, updated_at')
+            .in('status', ['in_progress', 'In Progress'])
+            .is('deleted_at', null),
+          supabase
+            .from('flwdsk_task_work_sessions')
+            .select('id, employee_id, task_id, start_time, end_time, status')
+            .eq('status', 'running')
+            .is('end_time', null)
+            .is('deleted_at', null),
+          supabase
+            .from('flwdsk_task_work_sessions')
+            .select('id, employee_id, task_id, start_time, end_time, status')
+            .gte('created_at', `${todayStr}T00:00:00.000Z`)
+            .is('deleted_at', null),
+          supabase
+            .from('flwdsk_leave_records')
+            .select('employee_id, start_date, end_date, status')
+            .lte('start_date', todayStr)
+            .gte('end_date', todayStr)
+            .is('deleted_at', null),
+        ]);
 
-        // Fetch batches to resolve training titles/codes
-        const { data: batchesData } = await supabase
-          .from('flwdsk_batches')
-          .select('id, code, training_name, college')
-          .is('deleted_at', null);
-        if (batchesData) {
-          setBatchesList(batchesData);
-        }
-
-        const { data: taskData } = await supabase
-          .from('flwdsk_tasks')
-          .select('*')
-          .in('status', ['in_progress', 'In Progress'])
-          .is('deleted_at', null);
-        if (taskData) {
-          setActiveTasks(taskData);
-        }
-
-        // Fetch active running task work sessions from DB so live status reflects across all machines
-        const { data: sessData } = await supabase
-          .from('flwdsk_task_work_sessions')
-          .select('*')
-          .eq('status', 'running')
-          .is('end_time', null)
-          .is('deleted_at', null);
-        if (sessData) {
-          setActiveWorkSessions(sessData);
-        }
-
-        // Fetch task sessions logged today (used for idle duration measurement after task pauses/completion)
-        const { data: todaySess } = await supabase
-          .from('flwdsk_task_work_sessions')
-          .select('id, employee_id, task_id, start_time, end_time, status')
-          .gte('created_at', `${todayStr}T00:00:00.000Z`)
-          .is('deleted_at', null);
-        if (todaySess) {
-          setTodayTaskSessions(todaySess);
-        }
-
-        // Approved leaves that cover today (start <= today <= end).
-        const { data: leaveData } = await supabase
-          .from('flwdsk_leave_records')
-          .select('employee_id, start_date, end_date, status')
-          .lte('start_date', todayStr)
-          .gte('end_date', todayStr)
-          .is('deleted_at', null);
+        if (calSessions) setTodayCalendarSessions(calSessions);
+        if (batchesData) setBatchesList(batchesData);
+        if (taskData) setActiveTasks(taskData);
+        if (sessData) setActiveWorkSessions(sessData);
+        if (todaySess) setTodayTaskSessions(todaySess);
         if (leaveData) {
           setLeaveToday(leaveData.filter((l: any) => String(l.status || '').toLowerCase() === 'approved'));
         }
