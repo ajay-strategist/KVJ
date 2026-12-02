@@ -1936,7 +1936,13 @@ export function AttendanceLogPage() {
                         noteLower.includes('on leave')
                       );
 
-                    const isHalfDay = isLeave && (modeLower.includes('half day') || noteLower.includes('half day'));
+                    const isHalfDay = isLeave && (
+                      (r.type || '').toLowerCase().includes('half day') ||
+                      modeLower.includes('half day') ||
+                      modeLower.includes('morning') ||
+                      modeLower.includes('evening') ||
+                      noteLower.includes('half day')
+                    );
 
                     // Parse duration net working minutes
                     const parseDurMins = (durStr?: string, breakStr?: string): number => {
@@ -2032,7 +2038,7 @@ export function AttendanceLogPage() {
                           {isHoliday ? (
                             <Badge tone="danger">Holiday</Badge>
                           ) : isLeave ? (
-                            <Badge tone="warning">On Leave</Badge>
+                            <Badge tone="warning">{isHalfDay ? 'Half Day Leave' : 'On Leave'}</Badge>
                           ) : r.type && r.type !== '—' ? (
                             <Badge tone={r.isTraining ? 'info' : r.type === 'Supervision' ? 'progress' : r.type === 'Marketing' ? 'warning' : 'neutral'}>
                               {r.type}
