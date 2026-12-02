@@ -37,6 +37,7 @@ export interface AttendanceCalendarViewProps {
   showBottomSummaries?: boolean;
   showCalendarGrid?: boolean;
   totalExpenses?: number;
+  periodLabel?: string;
 }
 
 function getCurrentFinancialYear(): string {
@@ -55,7 +56,9 @@ export function AttendanceCalendarView({
   showBottomSummaries = true,
   showCalendarGrid = true,
   totalExpenses: propTotalExpenses,
+  periodLabel,
 }: AttendanceCalendarViewProps) {
+  const periodSuffix = periodLabel ? ` - ${periodLabel}` : '';
   const [selectedDay, setSelectedDay] = useState<CalendarDayDetail | null>(null);
   const [selectedFY, setSelectedFY] = useState(getCurrentFinancialYear());
   const [fyAttendance, setFyAttendance] = useState<any[]>([]);
@@ -508,7 +511,7 @@ export function AttendanceCalendarView({
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
           {/* Monthly Summary */}
         <Card>
-          <SectionHeader title={`Monthly Summary — ${selectedEmployeeName}`} />
+          <SectionHeader title={`Monthly Summary — ${selectedEmployeeName}${periodSuffix}`} />
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, fontSize: 13 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 8px', background: 'var(--bg-sunken)', borderRadius: 'var(--radius-xs)' }}>
               <span style={{ color: 'var(--text-muted)' }}>Days in Month:</span> <strong>{monthlyStats.workingDaysInMonth}</strong>
@@ -723,7 +726,7 @@ export function AttendanceCalendarView({
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
           {/* Organization vs Avg Duration */}
           <Card>
-            <SectionHeader title="Organization vs Avg Duration" />
+            <SectionHeader title={`Organization vs Avg Duration${periodSuffix}`} />
             <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--border)', textAlign: 'left', color: 'var(--text-muted)' }}>
@@ -744,7 +747,7 @@ export function AttendanceCalendarView({
 
           {/* Class & Supervision Training Summary */}
           <Card>
-            <SectionHeader title="Class & Supervision Training Summary" />
+            <SectionHeader title={`Class & Supervision Training Summary${periodSuffix}`} />
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse', textAlign: 'left' }}>
                 <thead>
@@ -765,6 +768,22 @@ export function AttendanceCalendarView({
                     </tr>
                   ))}
                 </tbody>
+                {classSupervisionSummary.length > 0 && (
+                  <tfoot>
+                    <tr style={{ background: 'var(--bg-sunken)', borderTop: '2px solid var(--border)', fontWeight: 800 }}>
+                      <td style={{ padding: 6, color: 'var(--text-primary)' }}>Total</td>
+                      <td style={{ padding: 6, textAlign: 'center', color: 'var(--text-primary)' }}>
+                        {classSupervisionSummary.reduce((sum, c) => sum + c.physicalClasses, 0)}
+                      </td>
+                      <td style={{ padding: 6, textAlign: 'center', color: 'var(--text-primary)' }}>
+                        {classSupervisionSummary.reduce((sum, c) => sum + c.onlineClasses, 0)}
+                      </td>
+                      <td style={{ padding: 6, textAlign: 'center', color: 'var(--brand)' }}>
+                        {classSupervisionSummary.reduce((sum, c) => sum + c.totalPhysicalDuration, 0).toFixed(1)} hrs
+                      </td>
+                    </tr>
+                  </tfoot>
+                )}
               </table>
             </div>
           </Card>

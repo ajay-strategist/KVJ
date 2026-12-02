@@ -243,3 +243,58 @@ export function calculateMergedBreakMinutes(
   return totalMins;
 }
 
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+/** Formats an ISO date string (YYYY-MM-DD) as DD-MM-YYYY. */
+export function formatDMY(isoDate?: string): string {
+  if (!isoDate) return '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate.trim());
+  if (!m) return isoDate;
+  return `${m[3]}-${m[2]}-${m[1]}`;
+}
+
+/**
+ * Formats a filter preset and date range for section headers:
+ * - Full calendar month or month preset -> "Month YYYY" (e.g. "November 2026")
+ * - Custom range -> "DD-MM-YYYY to DD-MM-YYYY" (e.g. "01-11-2026 to 15-11-2026")
+ */
+export function formatPeriodLabel(
+  preset: string | undefined,
+  fromDate?: string,
+  toDate?: string
+): string {
+  if (preset === 'all_time' && !fromDate && !toDate) return '';
+
+  const startMatch = fromDate ? /^(\d{4})-(\d{2})-(\d{2})/.exec(fromDate.trim()) : null;
+  const endMatch = toDate ? /^(\d{4})-(\d{2})-(\d{2})/.exec(toDate.trim()) : null;
+
+  if ((preset === 'current_month' || preset === 'last_month') && startMatch) {
+    const monthIdx = Number(startMatch[2]) - 1;
+    if (monthIdx >= 0 && monthIdx < 12) {
+      return `${MONTH_NAMES[monthIdx]} ${startMatch[1]}`;
+    }
+  }
+
+  if (startMatch && endMatch) {
+    const sy = Number(startMatch[1]);
+    const sm = Number(startMatch[2]);
+    const sd = Number(startMatch[3]);
+    const ey = Number(endMatch[1]);
+    const em = Number(endMatch[2]);
+    const ed = Number(endMatch[3]);
+    const lastDayOfMonth = new Date(ey, em, 0).getDate();
+    if (sy === ey && sm === em && sd === 1 && ed === lastDayOfMonth && sm >= 1 && sm <= 12) {
+      return `${MONTH_NAMES[sm - 1]} ${sy}`;
+    }
+    return `${formatDMY(fromDate)} to ${formatDMY(toDate)}`;
+  }
+
+  if (startMatch) return `${formatDMY(fromDate)} to Present`;
+  if (endMatch) return `Start to ${formatDMY(toDate)}`;
+  return '';
+}
+
+

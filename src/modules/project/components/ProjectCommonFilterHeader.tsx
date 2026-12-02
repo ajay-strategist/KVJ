@@ -1,9 +1,12 @@
 import { useMemo } from 'react';
+import { formatPeriodLabel, toLocalISODate } from '../../../shared/utils/date';
 import { Button, Badge } from '../../../shared/ui/components';
 import { ChecklistMultiSelect, type ChecklistOption } from '../../../shared/ui/ChecklistMultiSelect';
 import { SearchableSelect, type SearchableOption } from '../../../shared/ui/SearchableSelect';
 import { useEmployee } from '../../employee/hooks/useEmployee';
 import { useAuth } from '../../auth/AuthProvider';
+
+export type ProjectDatePreset = 'all_time' | 'current_month' | 'last_month' | 'custom';
 
 export interface ProjectCommonFiltersState {
   searchQuery: string;
@@ -14,6 +17,7 @@ export interface ProjectCommonFiltersState {
   selectedTaskName: string;
   selectedStatuses: string[];
   selectedClient: string;
+  datePreset?: ProjectDatePreset;
   fromDate: string;
   toDate: string;
 }
@@ -297,8 +301,13 @@ export function ProjectCommonFilterHeader({
           )}
           {(filters.fromDate || filters.toDate) && (
             <Badge tone="neutral" style={{ fontSize: 11, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              Date Range: {filters.fromDate || 'Start'} to {filters.toDate || 'End'}
-              <span style={{ cursor: 'pointer', fontWeight: 700 }} onClick={() => onFilterChange({ fromDate: '', toDate: '' })}>×</span>
+              Period: {formatPeriodLabel(filters.datePreset, filters.fromDate, filters.toDate) || `${filters.fromDate || 'Start'} to ${filters.toDate || 'End'}`}
+              <span
+                style={{ cursor: 'pointer', fontWeight: 700 }}
+                onClick={() => onFilterChange({ datePreset: 'all_time', fromDate: '', toDate: '' })}
+              >
+                ×
+              </span>
             </Badge>
           )}
         </div>
@@ -403,27 +412,58 @@ export function ProjectCommonFilterHeader({
           />
         </div>
 
-        {/* 7. Custom Date Range (From - To) */}
+        {/* 7. Date Filter (All Time / Current Month / Last Month / Custom Date Range) */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: '2 1 260px', minWidth: 240 }}>
           <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-            Custom Date Range (From - To)
+            Date Filter
           </label>
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            <input
-              type="date"
-              className="kvj-input"
-              value={filters.fromDate || ''}
-              onChange={(e) => onFilterChange({ fromDate: e.target.value })}
-              style={{ flex: 1, fontSize: 12 }}
-            />
-            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>to</span>
-            <input
-              type="date"
-              className="kvj-input"
-              value={filters.toDate || ''}
-              onChange={(e) => onFilterChange({ toDate: e.target.value })}
-              style={{ flex: 1, fontSize: 12 }}
-            />
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+            <select
+              className="kvj-select"
+              value={filters.datePreset || (filters.fromDate || filters.toDate ? 'custom' : 'all_time')}
+              onChange={(e) => {
+                const preset = e.target.value as ProjectDatePreset;
+                const now = new Date();
+                if (preset === 'all_time') {
+                  onFilterChange({ datePreset: 'all_time', fromDate: '', toDate: '' });
+                } else if (preset === 'current_month') {
+                  const start = toLocalISODate(new Date(now.getFullYear(), now.getMonth(), 1));
+                  const end = toLocalISODate(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+                  onFilterChange({ datePreset: 'current_month', fromDate: start, toDate: end });
+                } else if (preset === 'last_month') {
+                  const start = toLocalISODate(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+                  const end = toLocalISODate(new Date(now.getFullYear(), now.getMonth(), 0));
+                  onFilterChange({ datePreset: 'last_month', fromDate: start, toDate: end });
+                } else {
+                  onFilterChange({ datePreset: 'custom' });
+                }
+              }}
+              style={{ flex: '1 1 150px', fontSize: 12 }}
+            >
+              <option value="all_time">All Time</option>
+              <option value="current_month">Current Month</option>
+              <option value="last_month">Last Month</option>
+              <option value="custom">Custom Date Range</option>
+            </select>
+            {(filters.datePreset === 'custom' || (!filters.datePreset && (filters.fromDate || filters.toDate))) && (
+              <>
+                <input
+                  type="date"
+                  className="kvj-input"
+                  value={filters.fromDate || ''}
+                  onChange={(e) => onFilterChange({ datePreset: 'custom', fromDate: e.target.value })}
+                  style={{ flex: '1 1 120px', fontSize: 12 }}
+                />
+                <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>to</span>
+                <input
+                  type="date"
+                  className="kvj-input"
+                  value={filters.toDate || ''}
+                  onChange={(e) => onFilterChange({ datePreset: 'custom', toDate: e.target.value })}
+                  style={{ flex: '1 1 120px', fontSize: 12 }}
+                />
+              </>
+            )}
           </div>
         </div>
       </div>

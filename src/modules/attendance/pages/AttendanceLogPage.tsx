@@ -15,7 +15,7 @@ import { LEAVE_REPOSITORY_TOKEN } from '../../leave/leave.repository';
 import { TASK_REPOSITORY_TOKEN, PROJECT_REPOSITORY_TOKEN } from '../../project/project.repository';
 import { EMPLOYEE_SERVICE_TOKEN } from '../../employee/employee.service';
 import type { Employee } from '../../employee/employee.repository';
-import { toLocalISODate, todayISO, formatDisplayTime, calculateMergedBreakMinutes } from '../../../shared/utils/date';
+import { toLocalISODate, todayISO, formatDisplayTime, calculateMergedBreakMinutes, formatPeriodLabel } from '../../../shared/utils/date';
 import { useTraining } from '../../training/hooks/useTraining';
 import { cleanBatchCode, formatBatchWithCourse } from '../../training/utils/batch-formatter';
 import { supabase } from '../../../shared/integration/supabase';
@@ -249,6 +249,10 @@ export function AttendanceLogPage() {
   const [activeFilterPreset, setActiveFilterPreset] = useState<'current_month' | 'last_month' | 'last_1_year' | 'custom'>('current_month');
   const [startDate, setStartDate] = useState(defaultStart);
   const [endDate, setEndDate] = useState(defaultEnd);
+  const periodLabel = useMemo(
+    () => formatPeriodLabel(activeFilterPreset, startDate, endDate),
+    [activeFilterPreset, startDate, endDate]
+  );
   const [selectedEmployee, setSelectedEmployee] = useState<string>(
     isManagement ? 'All Employees' : (user?.fullName || 'System Admin')
   );
@@ -1876,6 +1880,7 @@ export function AttendanceLogPage() {
           days={calendarDays}
           totalExpenses={totalExpenseSum}
           selectedEmployeeName={selectedEmployeeDisplay}
+          periodLabel={periodLabel}
         />
       ),
     },
@@ -1891,10 +1896,11 @@ export function AttendanceLogPage() {
             showBottomSummaries={false}
             showCalendarGrid={false}
             selectedEmployeeName={selectedEmployeeDisplay}
+            periodLabel={periodLabel}
           />
 
           <Card>
-            <SectionHeader title={`Attendance Details Log — ${selectedEmployeeDisplay}`} />
+            <SectionHeader title={`Attendance Details Log — ${selectedEmployeeDisplay}${periodLabel ? ` - ${periodLabel}` : ''}`} />
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse', textAlign: 'left' }}>
                 <thead>
@@ -1990,8 +1996,14 @@ export function AttendanceLogPage() {
                     const isEarly = endMins !== null && endMins <= (17 * 60 + 29); // 05:29 PM or earlier
 
                     const isLateOrEarly = !isHoliday && !isLeave && !isShortDuration && isOfficeMode && (isLate || isEarly);
+                    const isOfficeRow =
+                      !isHoliday &&
+                      !isLeave &&
+                      !isShortDuration &&
+                      !isLateOrEarly &&
+                      ((r.type || '').toLowerCase() === 'office' || (r.org || '').toLowerCase() === 'kvj analytics');
 
-                    // 4 Distinct Color Wheel Tints
+                    // Distinct Rule-Based Row Colors (no alternating zebra stripes)
                     const bg = isHoliday
                       ? '#FEE2E2' // 🔴 Soft Pink/Red
                       : isLeave
@@ -2000,9 +2012,9 @@ export function AttendanceLogPage() {
                       ? '#E0F2FE' // 🔵 Soft Sky/Ocean Blue
                       : isLateOrEarly
                       ? '#F3E8FF' // 🟣 Soft Lavender/Purple
-                      : i % 2 === 0
-                      ? 'var(--bg-surface)'
-                      : 'var(--bg-sunken)';
+                      : isOfficeRow
+                      ? '#ECFDF5' // 🟢 Soft Mint/Emerald for Office
+                      : 'var(--bg-surface)';
 
                     const rowTextColor = isHoliday
                       ? '#DC2626'
@@ -2012,6 +2024,8 @@ export function AttendanceLogPage() {
                       ? '#0369A1'
                       : isLateOrEarly
                       ? '#7E22CE'
+                      : isOfficeRow
+                      ? '#047857'
                       : 'inherit';
 
                     return (
@@ -2066,6 +2080,7 @@ export function AttendanceLogPage() {
             showBottomSummaries={true}
             showCalendarGrid={false}
             selectedEmployeeName={selectedEmployeeDisplay}
+            periodLabel={periodLabel}
           />
         </div>
       ),

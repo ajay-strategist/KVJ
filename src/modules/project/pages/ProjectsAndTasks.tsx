@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { AppShell } from '../../../shared/layout/AppShell';
 import { PageHeader } from '../../../shared/ui/components';
 import { Tabs } from '../../../shared/ui/Tabs';
+import { formatPeriodLabel } from '../../../shared/utils/date';
 import { ProjectList } from './ProjectList';
 import { TaskBoard } from './TaskBoard';
 import { TaskWorklogView } from './TaskWorklogView';
@@ -29,11 +30,17 @@ export function ProjectsAndTasks() {
     selectedTaskName: 'all',
     selectedStatuses: ['Not Started', 'In Progress'],
     selectedClient: 'all',
+    datePreset: 'all_time',
     fromDate: '',
     toDate: '',
   };
 
   const [commonFilters, setCommonFilters] = useState<ProjectCommonFiltersState>(initialFilters);
+
+  const periodLabel = useMemo(
+    () => formatPeriodLabel(commonFilters.datePreset, commonFilters.fromDate, commonFilters.toDate),
+    [commonFilters.datePreset, commonFilters.fromDate, commonFilters.toDate]
+  );
 
   const handleFilterChange = (updated: Partial<ProjectCommonFiltersState>) => {
     setCommonFilters((prev) => ({ ...prev, ...updated }));
@@ -57,7 +64,7 @@ export function ProjectsAndTasks() {
     <AppShell>
       <div style={{ width: '100%' }}>
         <PageHeader 
-          title="Projects & Tasks" 
+          title={`Projects & Tasks${periodLabel ? ` — ${periodLabel}` : ''}`}
           subtitle="Manage projects, schedules, worklogs, and tasks"
         />
       </div>
