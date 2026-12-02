@@ -155,6 +155,12 @@ export function ExpenseClaims() {
 
   // UIUX-REQ-017: Lightbox preview for receipts
   const [lightboxReceiptUrl, setLightboxReceiptUrl] = useState<string | null>(null);
+  const [receiptImgError, setReceiptImgError] = useState(false);
+
+  const openReceiptPreview = (url: string) => {
+    setReceiptImgError(false);
+    setLightboxReceiptUrl(url);
+  };
 
   // UIUX-REQ-017: Cancel claim modal state
   const [cancelModalClaimId, setCancelModalClaimId] = useState<string | null>(null);
@@ -1367,7 +1373,7 @@ export function ExpenseClaims() {
                       {isRealUrl ? (
                         <button
                           type="button"
-                          onClick={() => setLightboxReceiptUrl(r)}
+                          onClick={() => openReceiptPreview(r)}
                           style={{
                             color: 'var(--brand)',
                             background: 'var(--bg-sunken)',
@@ -1593,7 +1599,7 @@ export function ExpenseClaims() {
                             return (
                               <button
                                 type="button"
-                                onClick={() => setLightboxReceiptUrl(r)}
+                                onClick={() => openReceiptPreview(r)}
                                 style={{
                                   color: 'var(--brand)',
                                   background: 'transparent',
@@ -1750,89 +1756,131 @@ export function ExpenseClaims() {
       />
 
       {/* UIUX-REQ-017: Lightbox Receipt Preview Modal */}
-      {lightboxReceiptUrl && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0, 0, 0, 0.75)',
-            zIndex: 9999,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 24,
-          }}
-          onClick={() => setLightboxReceiptUrl(null)}
-        >
+      {lightboxReceiptUrl && (() => {
+        const driveMatch =
+          lightboxReceiptUrl.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) ||
+          (/drive\.google\.com|docs\.google\.com/i.test(lightboxReceiptUrl)
+            ? lightboxReceiptUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/)
+            : null);
+        const driveFileId = driveMatch ? driveMatch[1] : null;
+        const isMockDrive = Boolean(driveFileId && driveFileId.startsWith('mock-'));
+        const isPdf =
+          lightboxReceiptUrl.startsWith('data:application/pdf') ||
+          /\.pdf($|\?)/i.test(lightboxReceiptUrl);
+        const useIframePreview = Boolean((driveFileId && !isMockDrive) || isPdf);
+        const iframeSrc = driveFileId
+          ? `https://drive.google.com/file/d/${driveFileId}/preview`
+          : lightboxReceiptUrl;
+
+        return (
           <div
+            role="dialog"
+            aria-modal="true"
             style={{
-              position: 'relative',
-              maxWidth: '90vw',
-              maxHeight: '90vh',
-              background: 'var(--bg-surface)',
-              borderRadius: 'var(--radius-lg)',
-              padding: 16,
-              boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.5)',
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(0, 0, 0, 0.75)',
+              zIndex: 9999,
               display: 'flex',
-              flexDirection: 'column',
-              gap: 12,
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 24,
             }}
-            onClick={(e) => e.stopPropagation()}
+            onClick={() => setLightboxReceiptUrl(null)}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontWeight: 700, fontSize: 14 }}>Receipt Attachment Preview</span>
-              <button
-                type="button"
-                onClick={() => setLightboxReceiptUrl(null)}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  fontSize: 18,
-                  cursor: 'pointer',
-                  color: 'var(--text-muted)',
-                }}
-              >
-                ✕
-              </button>
-            </div>
-            <div style={{ overflow: 'auto', display: 'flex', justifyContent: 'center' }}>
-              <img
-                src={lightboxReceiptUrl}
-                alt="Receipt Zoom Preview"
-                style={{
-                  maxWidth: '100%',
-                  maxHeight: '75vh',
-                  objectFit: 'contain',
-                  borderRadius: 'var(--radius-md)',
-                }}
-              />
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-              <a
-                href={lightboxReceiptUrl}
-                target="_blank"
-                rel="noreferrer"
-                style={{
-                  fontSize: 12,
-                  color: 'var(--brand)',
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  padding: '6px 12px',
-                  borderRadius: 6,
-                  border: '1px solid var(--border)',
-                }}
-              >
-                Open in Full Window ↗
-              </a>
-              <Button size="sm" onClick={() => setLightboxReceiptUrl(null)}>Close</Button>
+            <div
+              style={{
+                position: 'relative',
+                width: useIframePreview ? 'min(900px, 92vw)' : 'auto',
+                maxWidth: '92vw',
+                maxHeight: '90vh',
+                background: 'var(--bg-surface)',
+                borderRadius: 'var(--radius-lg)',
+                padding: 16,
+                boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.5)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 12,
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontWeight: 700, fontSize: 14 }}>Receipt Attachment Preview</span>
+                <button
+                  type="button"
+                  onClick={() => setLightboxReceiptUrl(null)}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    fontSize: 18,
+                    cursor: 'pointer',
+                    color: 'var(--text-muted)',
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+              <div style={{ overflow: 'auto', display: 'flex', justifyContent: 'center', width: '100%' }}>
+                {isMockDrive ? (
+                  <div style={{ padding: '24px 16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
+                    Mock receipt URL (Drive upload was simulated in offline mode).
+                  </div>
+                ) : useIframePreview ? (
+                  <iframe
+                    src={iframeSrc}
+                    title="Receipt Attachment Preview"
+                    allow="autoplay"
+                    style={{
+                      width: '100%',
+                      height: '72vh',
+                      border: '1px solid var(--border)',
+                      borderRadius: 'var(--radius-md)',
+                      background: '#f8fafc',
+                    }}
+                  />
+                ) : receiptImgError ? (
+                  <div style={{ padding: '24px 16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
+                    Unable to render preview inline. Use <strong>Open in Full Window</strong> below to view the receipt.
+                  </div>
+                ) : (
+                  <img
+                    src={lightboxReceiptUrl}
+                    alt="Receipt Zoom Preview"
+                    onError={() => setReceiptImgError(true)}
+                    style={{
+                      maxWidth: '100%',
+                      maxHeight: '75vh',
+                      objectFit: 'contain',
+                      borderRadius: 'var(--radius-md)',
+                    }}
+                  />
+                )}
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                <a
+                  href={lightboxReceiptUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{
+                    fontSize: 12,
+                    color: 'var(--brand)',
+                    fontWeight: 600,
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    padding: '6px 12px',
+                    borderRadius: 6,
+                    border: '1px solid var(--border)',
+                  }}
+                >
+                  Open in Full Window ↗
+                </a>
+                <Button size="sm" onClick={() => setLightboxReceiptUrl(null)}>Close</Button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* UIUX-REQ-017: Cancel Claim Modal with Mandatory Reason */}
       {cancelModalClaimId && (
