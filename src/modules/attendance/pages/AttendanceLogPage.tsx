@@ -829,13 +829,15 @@ export function AttendanceLogPage() {
         const remMins = totalMins % 60;
 
         const isHolType = workType === 'Holiday' || (record as any).notes?.toLowerCase().includes('holiday');
-        const isLeaveType = (workType === 'Leave' || (record as any).notes?.toLowerCase().includes('leave') || !!activeLeave);
+        const hasWorked = sessions.length > 0 || totalMins > 0;
+        const isFullLeave = (workType === 'Leave' || (record as any).notes?.toLowerCase().includes('leave') || (!!activeLeave && !activeLeave.halfDay));
+        const isHalfLeaveOnly = !!activeLeave?.halfDay && !hasWorked;
 
         days.push({
           dateNum: dayNum,
           dayName,
           fullDate: dateStr.split('-').reverse().join('/'),
-          status: decHoliday || isHolType ? 'holiday' : isLeaveType ? 'leave' : 'present',
+          status: decHoliday || isHolType ? 'holiday' : (isFullLeave || isHalfLeaveOnly) ? 'leave' : 'present',
           location: orgVal,
           startTime: safeFormatTime(effectiveFirstClockIn),
           endTime: safeFormatTime(effectiveRecordClockOut),
@@ -844,6 +846,9 @@ export function AttendanceLogPage() {
           hoursWorked: `${totalHrs}h ${remMins}m`,
           expenses: dayExpensesSum > 0 ? `₹ ${dayExpensesSum.toFixed(2)}` : '',
           breakMinutes: record.totalBreakMinutes || 0,
+          halfDay: !!activeLeave?.halfDay,
+          halfDayShift: activeLeave?.halfDayShift,
+          leaveType: activeLeave?.leaveType,
         });
       } else {
         const isSunday = dayOfWeekIdx === 0;
@@ -854,13 +859,16 @@ export function AttendanceLogPage() {
           dayName,
           fullDate: dateStr.split('-').reverse().join('/'),
           status: isHoliday ? 'holiday' : activeLeave ? 'leave' : 'absent',
-          location: decHoliday ? decHoliday.name : isSunday ? 'Weekend Off' : activeLeave ? `On Leave (${activeLeave.leaveType})` : '',
+          location: decHoliday ? decHoliday.name : isSunday ? 'Weekend Off' : activeLeave ? (activeLeave.halfDay ? `Half Day Leave (${activeLeave.halfDayShift || 'Half Day'})` : `On Leave (${activeLeave.leaveType})`) : '',
           startTime: undefined,
           endTime: undefined,
           sessions: [],
           tasks: [],
           hoursWorked: '',
           expenses: dayExpensesSum > 0 ? `₹ ${dayExpensesSum.toFixed(2)}` : '',
+          halfDay: !!activeLeave?.halfDay,
+          halfDayShift: activeLeave?.halfDayShift,
+          leaveType: activeLeave?.leaveType,
         });
       }
     }
@@ -1003,7 +1011,7 @@ export function AttendanceLogPage() {
               holiday: decHoliday ? (decHoliday as any).name : d.getDay() === 0 ? 'Sunday' : isHoliday ? 'Holiday' : '',
               org: isLeave ? '—' : orgVal,
               location: isLeave ? '—' : locVal,
-              type: isHoliday ? 'Holiday' : isLeave ? 'Leave' : classOrWorkInfo.value,
+              type: isHoliday ? 'Holiday' : isLeave ? (activeLeave?.halfDay ? 'Half Day Leave' : 'Leave') : classOrWorkInfo.value,
               isTraining: isLeave ? false : classOrWorkInfo.isTraining,
               mode: isHoliday ? 'Holiday' : isLeave ? leaveModeLabel : (workType === 'Training' ? 'Training' : isPrimaryRemote ? 'Remote' : 'Offline'),
               start: isLeave ? '—' : sTimeStr,
@@ -1016,6 +1024,30 @@ export function AttendanceLogPage() {
             });
           } else {
             // EMIT SEPARATE ROW FOR EACH VALID SESSION
+            const pushHalfDayLeaveRow = () => {
+              if (!activeLeave?.halfDay) return;
+              rows.push({
+                date: dateStr.split('-').reverse().join('-'),
+                name: resolvedEmpName,
+                holiday: decHoliday ? (decHoliday as any).name : d.getDay() === 0 ? 'Sunday' : '',
+                org: '—',
+                location: '—',
+                type: 'Half Day Leave',
+                mode: leaveModeLabel,
+                start: '—',
+                end: '—',
+                duration: '0h 0m',
+                expenses: '—',
+                note: formatCleanNote((activeLeave as any)?.reason || 'Half Day Leave', 'Leave'),
+                break: '0h 0m',
+                tasks: [],
+              });
+            };
+
+            if (activeLeave?.halfDay && String(activeLeave.halfDayShift || '').toLowerCase() === 'morning') {
+              pushHalfDayLeaveRow();
+            }
+
             uniqueSessions.forEach((s, idx) => {
               const effectiveSessionClockOut = s.clockOut || (isPastDate && s.clockIn ? (record.lastClockOut || `${dateStr}T17:30:00+05:30`) : s.clockOut);
               const sStartStr = safeFormatTime(s.clockIn);
@@ -1105,12 +1137,19 @@ export function AttendanceLogPage() {
                 tasks: s.notes ? [s.notes] : [],
               });
             });
+
+            if (activeLeave?.halfDay && String(activeLeave.halfDayShift || '').toLowerCase() !== 'morning') {
+              pushHalfDayLeaveRow();
+            }
           }
         }
       } else {
         const isSunday = d.getDay() === 0;
         const isHoliday = !!decHoliday || isSunday;
         const isLeave = !!fallbackActiveLeave;
+        const fallbackLeaveMode = fallbackActiveLeave?.halfDay
+          ? `On Leave (${fallbackActiveLeave.halfDayShift || 'Half Day'})`
+          : 'On Leave';
 
         rows.push({
           date: dateStr.split('-').reverse().join('-'),
@@ -1118,13 +1157,13 @@ export function AttendanceLogPage() {
           holiday: decHoliday ? decHoliday.name : isSunday ? 'Sunday' : '',
           org: '—',
           location: '—',
-          type: isHoliday ? 'Holiday' : isLeave ? 'Leave' : '—',
-          mode: isHoliday ? 'Holiday' : isLeave ? 'On Leave' : '—',
+          type: isHoliday ? 'Holiday' : isLeave ? (fallbackActiveLeave?.halfDay ? 'Half Day Leave' : 'Leave') : '—',
+          mode: isHoliday ? 'Holiday' : isLeave ? fallbackLeaveMode : '—',
           start: '—',
           end: '—',
           duration: '0h 0m',
           expenses: dayExpensesSum > 0 ? `₹ ${dayExpensesSum.toFixed(2)}` : '—',
-          note: '—',
+          note: isLeave ? formatCleanNote((fallbackActiveLeave as any)?.reason || 'On Leave', 'Leave') : '—',
           break: '0h 0m',
           tasks: [],
         });
@@ -1255,7 +1294,7 @@ export function AttendanceLogPage() {
           const s = new Date(l.startDate).getTime();
           const e = new Date(l.endDate).getTime();
           const diff = Math.max(1, Math.round((e - s) / 86400000) + 1);
-          return acc + diff;
+          return acc + (l.halfDay ? 0.5 * diff : diff);
         }, 0);
 
         let workDays = 0;

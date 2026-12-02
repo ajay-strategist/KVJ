@@ -25,6 +25,9 @@ export interface CalendarDayDetail {
   hoursWorked: string;
   expenses: string;
   breakMinutes?: number;
+  halfDay?: boolean;
+  halfDayShift?: string;
+  leaveType?: string;
 }
 
 export interface AttendanceCalendarViewProps {
@@ -232,7 +235,11 @@ export function AttendanceCalendarView({
       (d) => d.status === 'present' && isKvjDay(d)
     ).length;
     const daysToBeWorked = days.filter((d) => d.dayName !== 'Sun' && d.status !== 'holiday').length;
-    const noOfLeaves = days.filter((d) => d.status === 'leave').length;
+    const noOfLeaves = days.reduce((sum, d) => {
+      if (d.status === 'leave') return sum + (d.halfDay ? 0.5 : 1);
+      if (d.halfDay) return sum + 0.5;
+      return sum;
+    }, 0);
     const holidayWorked = days.filter((d) => d.status === 'present' && d.dayName === 'Sun').length;
     const workingDays = days.filter((d) => d.status === 'present').length;
     const lateReporting = days.filter((d) => d.status === 'present' && isLate(d.startTime, (d as any).workType)).length;
@@ -254,8 +261,13 @@ export function AttendanceCalendarView({
       return sum;
     }, 0);
 
-    // Expected = KVJ-only schedulable days × 8 hrs (excludes any day with Training/Marketing sessions)
-    const expectedOfficeHours = kvjScheduledDays * 8;
+    // Expected = KVJ-only schedulable days × 8 hrs (4 hrs on Half Day leave; excludes Training/Marketing days)
+    const expectedOfficeHours = days.reduce((sum, d) => {
+      if (d.status === 'present' && isKvjDay(d)) {
+        return sum + (d.halfDay ? 4 : 8);
+      }
+      return sum;
+    }, 0);
 
     // Helper to calculate gross office duration (Clock In to Clock Out / gross duration) for a day
     const getGrossDurationHrs = (d: CalendarDayDetail): number => {
