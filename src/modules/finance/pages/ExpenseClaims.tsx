@@ -11,6 +11,7 @@
  */
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { AppShell } from '../../../shared/layout/AppShell';
 import { PageHeader, Card, Button, Badge, EmptyState } from '../../../shared/ui/components';
 import { useNotifications } from '../../../shared/notifications/NotificationProvider';
@@ -161,6 +162,20 @@ export function ExpenseClaims() {
     setReceiptImgError(false);
     setLightboxReceiptUrl(url);
   };
+
+  useEffect(() => {
+    if (!lightboxReceiptUrl) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxReceiptUrl(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [lightboxReceiptUrl]);
 
   // UIUX-REQ-017: Cancel claim modal state
   const [cancelModalClaimId, setCancelModalClaimId] = useState<string | null>(null);
@@ -1772,7 +1787,7 @@ export function ExpenseClaims() {
           ? `https://drive.google.com/file/d/${driveFileId}/preview`
           : lightboxReceiptUrl;
 
-        return (
+        return createPortal(
           <div
             role="dialog"
             aria-modal="true"
@@ -1780,6 +1795,7 @@ export function ExpenseClaims() {
               position: 'fixed',
               inset: 0,
               background: 'rgba(0, 0, 0, 0.75)',
+              backdropFilter: 'blur(4px)',
               zIndex: 9999,
               display: 'flex',
               alignItems: 'center',
@@ -1878,12 +1894,13 @@ export function ExpenseClaims() {
                 <Button size="sm" onClick={() => setLightboxReceiptUrl(null)}>Close</Button>
               </div>
             </div>
-          </div>
+          </div>,
+          document.body
         );
       })()}
 
       {/* UIUX-REQ-017: Cancel Claim Modal with Mandatory Reason */}
-      {cancelModalClaimId && (
+      {cancelModalClaimId && createPortal(
         <div
           role="dialog"
           aria-modal="true"
@@ -1951,7 +1968,8 @@ export function ExpenseClaims() {
               </Button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </AppShell>
   );
