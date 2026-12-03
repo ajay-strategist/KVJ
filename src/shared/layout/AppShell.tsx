@@ -179,19 +179,19 @@ function AppShellFrame({ children }: { children: ReactNode }) {
     let active = true;
     const fetchApprovalCount = async () => {
       try {
-        const [{ data: tasksData }, { data: projectsData }] = await Promise.all([
+        const [{ data: tasksData, error: tasksErr }, { data: projectsData }] = await Promise.all([
           supabase
             .from('flwdsk_tasks')
-            .select('id, project_id, supervisor_id, assignee_id, status, approval_status, deleted_at')
+            .select('id, project_id, supervisor_id, assignee_id, approval_status, deleted_at')
             .is('deleted_at', null)
-            .or('approval_status.eq.pending_assignment_approval,approval_status.eq.pending_task_approval,status.eq.review,status.eq.in_review'),
+            .eq('approval_status', 'pending_assignment_approval'),
           supabase
             .from('flwdsk_projects')
             .select('id, supervisor_id')
             .is('deleted_at', null),
         ]);
 
-        if (!active) return;
+        if (!active || tasksErr) return;
 
         const projSupMap = new Map<string, string>();
         (projectsData || []).forEach((p: any) => {
@@ -204,9 +204,7 @@ function AppShellFrame({ children }: { children: ReactNode }) {
         const count = (tasksData || []).filter((t: any) => {
           if (!t || t.deleted_at) return false;
           const isSelfSupervised = Boolean(t.assignee_id && t.supervisor_id && t.assignee_id === t.supervisor_id);
-          const isPendingTask = t.approval_status === 'pending_task_approval' || t.status === 'review' || t.status === 'in_review';
-          const isPendingAssign = t.approval_status === 'pending_assignment_approval' && !isSelfSupervised;
-          if (!isPendingTask && !isPendingAssign) return false;
+          if (isSelfSupervised) return false;
 
           if (isExec) return true;
           const projSup = t.project_id ? projSupMap.get(t.project_id) : undefined;
