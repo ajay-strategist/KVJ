@@ -612,6 +612,7 @@ export function TaskBoard({
       const res = await approveTaskAssignment(id as any);
       if (res.ok) {
         toast({ variant: 'success', title: 'Assignment Approved', message: 'Task is now active in assignee\'s To Do queue.' });
+        window.dispatchEvent(new Event('kvj-approvals-updated'));
       } else {
         toast({ variant: 'error', title: 'Approval Failed', message: res.error });
       }
@@ -625,6 +626,7 @@ export function TaskBoard({
     try {
       await deleteTask(id as any);
       toast({ variant: 'warning', title: 'Task Rejected', message: 'Task assignment request was rejected and removed.' });
+      window.dispatchEvent(new Event('kvj-approvals-updated'));
     } catch (e: any) {
       toast({ variant: 'error', title: 'Rejection Failed', message: e.message });
     }

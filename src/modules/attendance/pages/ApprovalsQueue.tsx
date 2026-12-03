@@ -509,6 +509,7 @@ export function ApprovalsQueue() {
     if (res.ok) {
       toast({ variant: 'success', title: 'Assignment Approved' });
       refreshProjects();
+      window.dispatchEvent(new Event('kvj-approvals-updated'));
     } else {
       toast({ variant: 'error', title: 'Approval Failed', message: res.error });
     }
@@ -536,6 +537,7 @@ export function ApprovalsQueue() {
           message: `Task "${task.title}" was marked as Rejected / Closed to preserve recorded work history.`,
         });
         refreshProjects();
+        window.dispatchEvent(new Event('kvj-approvals-updated'));
       } else {
         toast({ variant: 'error', title: 'Rejection Failed', message: res.error });
       }
@@ -544,6 +546,7 @@ export function ApprovalsQueue() {
       if (res.ok) {
         toast({ variant: 'warning', title: 'Assignment Rejected', message: `Task "${task.title}" was rejected and removed.` });
         refreshProjects();
+        window.dispatchEvent(new Event('kvj-approvals-updated'));
       } else {
         toast({ variant: 'error', title: 'Rejection Failed', message: res.error });
       }
