@@ -182,7 +182,7 @@ function AppShellFrame({ children }: { children: ReactNode }) {
         const [{ data: tasksData, error: tasksErr }, { data: projectsData }] = await Promise.all([
           supabase
             .from('flwdsk_tasks')
-            .select('id, project_id, supervisor_id, assignee_id, approval_status, deleted_at')
+            .select('*')
             .is('deleted_at', null)
             .eq('approval_status', 'pending_assignment_approval'),
           supabase
