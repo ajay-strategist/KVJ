@@ -812,7 +812,7 @@ export function AttendanceCalendarView({
                       <td style={{ padding: 6, fontWeight: 600 }}>{c.institution}</td>
                       <td style={{ padding: 6, textAlign: 'center' }}>{c.physicalClasses}</td>
                       <td style={{ padding: 6, textAlign: 'center' }}>{c.onlineClasses}</td>
-                      <td style={{ padding: 6, textAlign: 'center', fontWeight: 700, color: 'var(--brand)' }}>{c.totalPhysicalDuration.toFixed(1)} hrs</td>
+                      <td style={{ padding: 6, textAlign: 'center', fontWeight: 700, color: 'var(--brand)', whiteSpace: 'nowrap' }}>{c.totalPhysicalDuration.toFixed(1)} hrs</td>
                     </tr>
                   ))}
                 </tbody>
@@ -826,7 +826,7 @@ export function AttendanceCalendarView({
                       <td style={{ padding: 6, textAlign: 'center', color: 'var(--text-primary)' }}>
                         {classSupervisionSummary.reduce((sum, c) => sum + c.onlineClasses, 0)}
                       </td>
-                      <td style={{ padding: 6, textAlign: 'center', color: 'var(--brand)' }}>
+                      <td style={{ padding: 6, textAlign: 'center', color: 'var(--brand)', whiteSpace: 'nowrap' }}>
                         {classSupervisionSummary.reduce((sum, c) => sum + c.totalPhysicalDuration, 0).toFixed(1)} hrs
                       </td>
                     </tr>
