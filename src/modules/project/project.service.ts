@@ -367,7 +367,20 @@ export class ProjectService implements IProjectService {
       };
 
       const task = await this.taskRepo.create(payload, actor);
-      if (task.assigneeId && !needsAssignmentApproval) {
+      if (needsAssignmentApproval) {
+        await this.activity.log('project', task.projectId, actor, 'assign', `Task awaiting supervisor approval: ${task.title}`);
+        if (supervisorId && supervisorId !== actor.id) {
+          await this.notification.send({
+            recipientId: supervisorId,
+            title: 'Task Approval Required',
+            body: `"${task.title}" was created and requires your approval before work begins.`,
+            channels: ['in_app'],
+          });
+        }
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('kvj-approvals-updated'));
+        }
+      } else if (task.assigneeId) {
         await this.activity.log('project', task.projectId, actor, 'assign', `Assigned task: ${task.title}`);
         await this.notification.send({
           recipientId: task.assigneeId,
@@ -450,6 +463,17 @@ export class ProjectService implements IProjectService {
         submittedBy: actor.id,
       } as any, actor);
       await this.activity.log('project', updated.projectId, actor, 'update', `Task submitted for approval: ${updated.title}`);
+      if (updated.supervisorId && updated.supervisorId !== actor.id) {
+        await this.notification.send({
+          recipientId: updated.supervisorId,
+          title: 'Task Submitted for Approval',
+          body: `"${updated.title}" was submitted for your approval.`,
+          channels: ['in_app'],
+        });
+      }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('kvj-approvals-updated'));
+      }
       return Ok(updated);
     } catch (e: any) {
       return Err(AppError.internal(e.message));

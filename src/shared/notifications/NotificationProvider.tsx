@@ -296,6 +296,88 @@ export function NotificationProvider({ children, service = defaultNotificationSe
     };
   }, [user?.id, toast, addNotification]);
 
+  // ── Global Realtime listener for Task Approval requests (to Supervisor / Management) ──
+  useEffect(() => {
+    if (!user?.id) return;
+
+    const taskSub = supabase
+      .channel(`global-task-approvals-${user.id}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'flwdsk_tasks' },
+        async (payload) => {
+          window.dispatchEvent(new Event('kvj-approvals-updated'));
+          if (payload.eventType !== 'INSERT' && payload.eventType !== 'UPDATE') return;
+
+          const newTask = payload.new as any;
+          const oldTask = (payload.old || {}) as any;
+          if (!newTask || newTask.deleted_at) return;
+
+          const isPendingAssign = newTask.approval_status === 'pending_assignment_approval';
+          const isPendingCompletion =
+            newTask.approval_status === 'pending_task_approval' || newTask.status === 'review';
+
+          if (!isPendingAssign && !isPendingCompletion) return;
+
+          // Only alert on newly entered pending state
+          if (payload.eventType === 'UPDATE') {
+            const wasPendingAssign = oldTask.approval_status === 'pending_assignment_approval';
+            const wasPendingCompletion =
+              oldTask.approval_status === 'pending_task_approval' || oldTask.status === 'review';
+            if (isPendingAssign && wasPendingAssign) return;
+            if (isPendingCompletion && wasPendingCompletion) return;
+          }
+
+          // Do not notify the person who submitted/assigned it themselves
+          const actorId = isPendingCompletion ? newTask.submitted_by : newTask.assigned_by_employee_id;
+          if (actorId && actorId === user.id) return;
+
+          const roleUpper = (user.role || '').toUpperCase();
+          const isExec = roleUpper === 'ADMIN' || roleUpper === 'CEO' || roleUpper === 'MANAGER';
+          let isSupervisor = newTask.supervisor_id === user.id;
+
+          if (!isSupervisor && newTask.project_id) {
+            try {
+              const { data: proj } = await supabase
+                .from('flwdsk_projects')
+                .select('supervisor_id')
+                .eq('id', newTask.project_id)
+                .single();
+              if (proj?.supervisor_id === user.id) isSupervisor = true;
+            } catch {}
+          }
+
+          if (!isSupervisor && !isExec) return;
+
+          const title = isPendingAssign
+            ? '📌 New Task Needs Approval'
+            : '📋 Task Submitted for Approval';
+          const msg = isPendingAssign
+            ? `"${newTask.title || 'Task'}" requires supervisor approval before work begins.`
+            : `"${newTask.title || 'Task'}" was submitted for your approval.`;
+
+          playChatNotificationSound(`task-approval-${newTask.id}-${newTask.approval_status}`);
+          toast({
+            variant: 'info',
+            title,
+            message: msg,
+            durationMs: 5000,
+          });
+          addNotification({
+            title,
+            message: msg,
+            category: 'approval',
+            priority: 'high',
+          });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(taskSub);
+    };
+  }, [user?.id, user?.role, toast, addNotification]);
+
   const markRead = useCallback((id: string) => setItems((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n))), []);
   const markAllRead = useCallback(() => setItems((prev) => prev.map((n) => ({ ...n, read: true }))), []);
   const clearAllNotifications = useCallback(() => setItems([]), []);

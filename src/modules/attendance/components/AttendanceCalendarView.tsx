@@ -154,15 +154,63 @@ export function AttendanceCalendarView({
   const getStatusColor = (status: 'present' | 'absent' | 'leave' | 'holiday') => {
     switch (status) {
       case 'present':
-        return { bg: 'rgba(34, 197, 94, 0.12)', border: '#22C55E', text: 'var(--status-success)' };
+        return { bg: 'var(--bg-surface)', border: 'var(--border)', text: 'var(--text-primary)' };
       case 'leave':
-        return { bg: 'rgba(245, 158, 11, 0.18)', border: 'var(--status-warning)', text: '#D97706' };
+        return { bg: '#FEF9C3', border: '#FDE047', text: '#B45309' };
       case 'holiday':
-        return { bg: 'rgba(239, 68, 68, 0.16)', border: 'var(--status-danger)', text: 'var(--status-danger)' };
+        return { bg: '#FEE2E2', border: '#FCA5A5', text: '#DC2626' };
       case 'absent':
       default:
         return { bg: 'var(--bg-sunken)', border: 'var(--border)', text: 'var(--text-muted)' };
     }
+  };
+
+  const getDayCellStyle = (d: CalendarDayDetail) => {
+    if (d.status === 'holiday') {
+      return { bg: '#FEE2E2', border: '#FCA5A5', text: '#DC2626' };
+    }
+    if (d.status === 'leave') {
+      return { bg: '#FEF9C3', border: '#FDE047', text: '#B45309' };
+    }
+    if (d.status !== 'present') {
+      return { bg: 'var(--bg-sunken)', border: 'var(--border)', text: 'var(--text-muted)' };
+    }
+
+    const sessions = d.sessions || [];
+    const locJoined = [d.location || '', ...sessions.map((s) => `${s.location || ''} ${s.type || ''}`)].join(' ').toLowerCase();
+    const isOfficeMode = locJoined.includes('office') || locJoined.includes('kvj') || (!d.location && sessions.length === 0);
+    const hasExplicitOffice =
+      locJoined.includes('office') ||
+      locJoined.includes('kvj') ||
+      sessions.some((s) => (s.type || '').toLowerCase() === 'office');
+
+    const totalWorkedMins = Math.round(parseHoursWorked(d.hoursWorked) * 60);
+    const netMins = Math.max(0, totalWorkedMins - (d.breakMinutes || 0));
+
+    const isShortDuration =
+      isOfficeMode &&
+      Boolean(d.startTime) &&
+      ((d.halfDay && netMins < 210) || (!d.halfDay && netMins < 420));
+
+    if (isShortDuration) {
+      return { bg: '#E0F2FE', border: '#7DD3FC', text: '#0369A1' };
+    }
+
+    const startMins = parseTime(d.startTime);
+    const endMins = parseTime(d.endTime);
+    const isLateIn = startMins !== null && startMins >= 9 * 60 + 31;
+    const isEarlyOut = endMins !== null && endMins <= 17 * 60 + 29;
+    const isLateOrEarly = isOfficeMode && (isLateIn || isEarlyOut);
+
+    if (isLateOrEarly) {
+      return { bg: '#F3E8FF', border: '#D8B4FE', text: '#7E22CE' };
+    }
+
+    if (hasExplicitOffice) {
+      return { bg: '#ECFDF5', border: '#6EE7B7', text: '#047857' };
+    }
+
+    return { bg: 'var(--bg-surface)', border: 'var(--border)', text: 'var(--text-primary)' };
   };
 
   const daysOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -611,7 +659,7 @@ export function AttendanceCalendarView({
           {/* Calendar Days Grid */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 8 }}>
             {days.map((d, i) => {
-              const styles = getStatusColor(d.status);
+              const styles = getDayCellStyle(d);
               const startColIdx = daysOfWeek.indexOf(d.dayName);
               return (
                 <div
@@ -692,7 +740,7 @@ export function AttendanceCalendarView({
 
       {/* Selected Day Popout Details */}
       {selectedDay && (
-        <Card style={{ borderLeft: `4px solid ${getStatusColor(selectedDay.status).border}` }}>
+        <Card style={{ borderLeft: `4px solid ${getDayCellStyle(selectedDay).border}` }}>
           <SectionHeader title={`Details: ${selectedDay.fullDate}`} />
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
             <div><strong>Status:</strong> <Badge tone={selectedDay.status === 'present' ? 'success' : selectedDay.status === 'holiday' ? 'danger' : 'warning'}>{selectedDay.status.toUpperCase()}</Badge></div>

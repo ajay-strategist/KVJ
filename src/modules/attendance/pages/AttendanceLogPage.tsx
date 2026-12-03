@@ -1820,6 +1820,12 @@ export function AttendanceLogPage() {
     return expenseRows.reduce((sum, r) => sum + (r.amount || 0), 0);
   }, [expenseRows]);
 
+  const approvedExpenseSum = useMemo(() => {
+    return expenseRows
+      .filter((r) => (r.status || '').toLowerCase() === 'approved')
+      .reduce((sum, r) => sum + (r.amount || 0), 0);
+  }, [expenseRows]);
+
   const selectedEmployeeDisplay = selectedEmployee === 'All Employees' ? 'All Employees' : selectedEmployee;
 
   // ── Office Timeline data (today's snapshot for all employees) ──
@@ -1878,7 +1884,7 @@ export function AttendanceLogPage() {
       content: (
         <AttendanceCalendarView
           days={calendarDays}
-          totalExpenses={totalExpenseSum}
+          totalExpenses={approvedExpenseSum}
           selectedEmployeeName={selectedEmployeeDisplay}
           periodLabel={periodLabel}
         />
@@ -1891,7 +1897,7 @@ export function AttendanceLogPage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           <AttendanceCalendarView
             days={calendarDays}
-            totalExpenses={totalExpenseSum}
+            totalExpenses={approvedExpenseSum}
             showTopSummaries={true}
             showBottomSummaries={false}
             showCalendarGrid={false}
@@ -2075,7 +2081,7 @@ export function AttendanceLogPage() {
 
           <AttendanceCalendarView
             days={calendarDays}
-            totalExpenses={totalExpenseSum}
+            totalExpenses={approvedExpenseSum}
             showTopSummaries={false}
             showBottomSummaries={true}
             showCalendarGrid={false}

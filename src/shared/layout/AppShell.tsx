@@ -14,6 +14,7 @@ import { Link, NavLink as RRNavLink, useLocation, useNavigate } from 'react-rout
 import { visibleNav, useNavPrefs } from '../navigation/navigation';
 import { usePermissions } from '../permissions/react';
 import { useAuth } from '../../modules/auth/AuthProvider';
+import { supabase } from '../integration/supabase';
 import { useTheme, THEME_LABELS } from '../theme/ThemeProvider';
 import { getCelebrationYear } from '../theme/seasonal-themes';
 import { useNotifications } from '../notifications/NotificationProvider';
@@ -137,6 +138,7 @@ function AppShellFrame({ children }: { children: ReactNode }) {
   const [userOpen, setUserOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifCategory, setNotifCategory] = useState('all');
+  const [pendingApprovalsCount, setPendingApprovalsCount] = useState(0);
 
   const userRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
@@ -167,6 +169,64 @@ function AppShellFrame({ children }: { children: ReactNode }) {
 
   const currentNavItem = items.find((i) => pathname === i.path || (i.path !== '/app' && pathname.startsWith(i.path)));
   const currentNavTitle = currentNavItem ? currentNavItem.label : '';
+
+  // Keep Approvals Queue badge count live for Supervisors / Admin / CEO / Manager
+  useEffect(() => {
+    if (!user?.id) {
+      setPendingApprovalsCount(0);
+      return;
+    }
+    let active = true;
+    const fetchApprovalCount = async () => {
+      try {
+        const [{ data: tasksData }, { data: projectsData }] = await Promise.all([
+          supabase
+            .from('flwdsk_tasks')
+            .select('id, project_id, supervisor_id, assignee_id, status, approval_status, deleted_at')
+            .is('deleted_at', null)
+            .or('approval_status.eq.pending_assignment_approval,approval_status.eq.pending_task_approval,status.eq.review,status.eq.in_review'),
+          supabase
+            .from('flwdsk_projects')
+            .select('id, supervisor_id')
+            .is('deleted_at', null),
+        ]);
+
+        if (!active) return;
+
+        const projSupMap = new Map<string, string>();
+        (projectsData || []).forEach((p: any) => {
+          if (p.id && p.supervisor_id) projSupMap.set(p.id, p.supervisor_id);
+        });
+
+        const roleUpper = (user.role || '').toUpperCase();
+        const isExec = roleUpper === 'ADMIN' || roleUpper === 'CEO' || roleUpper === 'MANAGER';
+
+        const count = (tasksData || []).filter((t: any) => {
+          if (!t || t.deleted_at) return false;
+          const isSelfSupervised = Boolean(t.assignee_id && t.supervisor_id && t.assignee_id === t.supervisor_id);
+          const isPendingTask = t.approval_status === 'pending_task_approval' || t.status === 'review' || t.status === 'in_review';
+          const isPendingAssign = t.approval_status === 'pending_assignment_approval' && !isSelfSupervised;
+          if (!isPendingTask && !isPendingAssign) return false;
+
+          if (isExec) return true;
+          const projSup = t.project_id ? projSupMap.get(t.project_id) : undefined;
+          return t.supervisor_id === user.id || projSup === user.id;
+        }).length;
+
+        setPendingApprovalsCount(count);
+      } catch {
+        // ignore network failures on badge poll
+      }
+    };
+
+    fetchApprovalCount();
+    const onUpdated = () => { fetchApprovalCount(); };
+    window.addEventListener('kvj-approvals-updated', onUpdated);
+    return () => {
+      active = false;
+      window.removeEventListener('kvj-approvals-updated', onUpdated);
+    };
+  }, [user?.id, user?.role, pathname]);
 
   // On tablet-width screens the full 256px sidebar crowds the content area, so
   // collapse it to the icon rail automatically (desktop keeps the user's choice).
@@ -977,7 +1037,12 @@ function AppShellFrame({ children }: { children: ReactNode }) {
                   key={item.id}
                   to={item.path}
                   icon={item.icon}
-                  label={item.label}
+                  label={
+                    item.id === 'approvals' && pendingApprovalsCount > 0
+                      ? `${item.label} (${pendingApprovalsCount})`
+                      : item.label
+                  }
+                  badgeCount={item.id === 'approvals' ? pendingApprovalsCount : undefined}
                   collapsed={collapsed && !isMobile}
                   onNavigate={() => { pushRecent(item.id); setMobileOpen(false); }}
                 />
@@ -1645,9 +1710,9 @@ function AppShellFrame({ children }: { children: ReactNode }) {
 
 // ── Sidebar Nav Link ─────────────────────────────────────────────────────────
 function SideNavLink({
-  to, icon, label, collapsed, onNavigate,
+  to, icon, label, collapsed, badgeCount, onNavigate,
 }: {
-  to: string; icon: string; label: string; collapsed: boolean; onNavigate: () => void;
+  to: string; icon: string; label: string; collapsed: boolean; badgeCount?: number; onNavigate: () => void;
 }) {
   const { pathname } = useLocation();
   const { theme } = useTheme();
@@ -1714,8 +1779,31 @@ function SideNavLink({
         whiteSpace: 'nowrap',
       }}
     >
-      <span style={{ flexShrink: 0, display: 'inline-flex', color: active ? (isChristmas || isEaster || isOnam ? '#FFFFFF' : isNewYear ? '#111827' : undefined) : undefined }}>
+      <span style={{ position: 'relative', flexShrink: 0, display: 'inline-flex', color: active ? (isChristmas || isEaster || isOnam ? '#FFFFFF' : isNewYear ? '#111827' : undefined) : undefined }}>
         <Icon name={icon} size={17} />
+        {collapsed && typeof badgeCount === 'number' && badgeCount > 0 && (
+          <span
+            style={{
+              position: 'absolute',
+              top: -5,
+              right: -6,
+              minWidth: 15,
+              height: 15,
+              borderRadius: 999,
+              background: '#DC2626',
+              color: '#fff',
+              fontSize: 9.5,
+              fontWeight: 800,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '0 3px',
+              lineHeight: 1,
+            }}
+          >
+            {badgeCount > 99 ? '99+' : badgeCount}
+          </span>
+        )}
       </span>
       {!collapsed && <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>}
     </Link>

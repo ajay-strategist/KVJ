@@ -765,18 +765,6 @@ export function ApprovalsQueue() {
       },
     },
     {
-      key: 'requestedBy',
-      header: 'Requested By',
-      render: (r) => {
-        if (r.approvalStatus === 'pending_assignment_approval') {
-          const emp = Object.values(employees).find(e => e.id === r.assignedByEmployeeId);
-          return emp ? `${emp.firstName} ${emp.lastName}` : 'System / Employee';
-        }
-        const emp = Object.values(employees).find(e => e.id === r.submittedBy || e.id === r.assigneeId);
-        return emp ? `${emp.firstName} ${emp.lastName}` : 'Assignee';
-      }
-    },
-    {
       key: 'submittedAt',
       header: 'Submitted Time',
       render: (r) => {
