@@ -164,13 +164,13 @@ export function EmployeeDirectory({ defaultTabId = 'directory' }: { defaultTabId
             .is('deleted_at', null),
           supabase
             .from('flwdsk_task_work_sessions')
-            .select('id, employee_id, task_id, start_time, end_time, status')
+            .select('id, employee_id, task_id, work_title, start_time, end_time, status')
             .eq('status', 'running')
             .is('end_time', null)
             .is('deleted_at', null),
           supabase
             .from('flwdsk_task_work_sessions')
-            .select('id, employee_id, task_id, start_time, end_time, status')
+            .select('id, employee_id, task_id, work_title, start_time, end_time, status')
             .gte('created_at', `${todayStr}T00:00:00.000Z`)
             .is('deleted_at', null),
           supabase
@@ -334,7 +334,9 @@ export function EmployeeDirectory({ defaultTabId = 'directory' }: { defaultTabId
     });
 
     if (dbSession) {
-      return `📝 ${dbSession.work_title || dbSession.workTitle}`;
+      const linkedTask = dbSession.task_id ? (tasks || []).find((t: any) => t.id === dbSession.task_id) : null;
+      const resolvedTitle = dbSession.work_title || dbSession.workTitle || linkedTask?.title || (linkedTask as any)?.name || 'Active Task';
+      return `📝 ${resolvedTitle}`;
     }
 
     // 2. Read actively RUNNING timers from taskTimerStore (kvj_task_timers) - strictly scoped to current user
