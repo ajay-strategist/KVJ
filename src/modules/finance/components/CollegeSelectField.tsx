@@ -74,7 +74,7 @@ export function CollegeSelectField({
       label: c.name,
       subLabel: [c.code, c.location].filter(Boolean).join(' · ') || undefined,
     }));
-    if (value && !colleges.some((c) => c.name.toLowerCase() === value.toLowerCase())) {
+    if (value && value !== 'all' && !colleges.some((c) => c.name.toLowerCase() === value.toLowerCase())) {
       list.unshift({ value, label: value, subLabel: 'Custom College' });
     }
     return list;
@@ -156,6 +156,7 @@ export function CollegeSelectField({
         <SearchableSelect
           value={value}
           options={options}
+          showAllOption={false}
           onChange={(val: string) => {
             const found = colleges.find((c) => c.name === val);
             onChange(val, found);

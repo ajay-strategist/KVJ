@@ -13,6 +13,7 @@ export interface SearchableSelectProps {
   placeholder?: string;
   searchPlaceholder?: string;
   allOptionLabel?: string;
+  showAllOption?: boolean;
   emptyMessage?: string;
   align?: 'left' | 'right';
   style?: React.CSSProperties;
@@ -25,6 +26,7 @@ export function SearchableSelect({
   placeholder = 'Select option',
   searchPlaceholder = 'Search...',
   allOptionLabel = 'All',
+  showAllOption = true,
   emptyMessage = 'No matching options found',
   align = 'left',
   style,
@@ -69,7 +71,9 @@ export function SearchableSelect({
     return options.find((o) => o.value === value);
   }, [options, value]);
 
-  const displayLabel = value === 'all' || !value
+  const displayLabel = !value
+    ? (showAllOption ? allOptionLabel : placeholder)
+    : value === 'all' && showAllOption
     ? allOptionLabel
     : (selectedOption ? selectedOption.label : value);
 
@@ -190,33 +194,34 @@ export function SearchableSelect({
 
           {/* Options List */}
           <div style={{ overflowY: 'auto', maxHeight: 250, padding: '4px 0' }}>
-            {/* All Projects Option */}
-            <div
-              onClick={() => {
-                onChange('all');
-                setOpen(false);
-              }}
-              style={{
-                padding: '7px 12px',
-                fontSize: 12.5,
-                fontWeight: value === 'all' ? 700 : 500,
-                color: value === 'all' ? 'var(--brand)' : 'var(--text-primary)',
-                background: value === 'all' ? 'rgba(99, 102, 241, 0.08)' : 'transparent',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-              }}
-              onMouseEnter={(e) => {
-                if (value !== 'all') e.currentTarget.style.background = 'var(--bg-sunken, #f1f5f9)';
-              }}
-              onMouseLeave={(e) => {
-                if (value !== 'all') e.currentTarget.style.background = 'transparent';
-              }}
-            >
-              <span>{allOptionLabel}</span>
-              {value === 'all' && <span style={{ fontSize: 12 }}>✓</span>}
-            </div>
+            {showAllOption && (
+              <div
+                onClick={() => {
+                  onChange('all');
+                  setOpen(false);
+                }}
+                style={{
+                  padding: '7px 12px',
+                  fontSize: 12.5,
+                  fontWeight: value === 'all' ? 700 : 500,
+                  color: value === 'all' ? 'var(--brand)' : 'var(--text-primary)',
+                  background: value === 'all' ? 'rgba(99, 102, 241, 0.08)' : 'transparent',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+                onMouseEnter={(e) => {
+                  if (value !== 'all') e.currentTarget.style.background = 'var(--bg-sunken, #f1f5f9)';
+                }}
+                onMouseLeave={(e) => {
+                  if (value !== 'all') e.currentTarget.style.background = 'transparent';
+                }}
+              >
+                <span>{allOptionLabel}</span>
+                {value === 'all' && <span style={{ fontSize: 12 }}>✓</span>}
+              </div>
+            )}
 
             {filteredOptions.map((opt) => {
               const isSelected = value === opt.value;
