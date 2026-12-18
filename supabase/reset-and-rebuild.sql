@@ -211,7 +211,7 @@ CREATE TABLE public.flwdsk_leave_records (
   end_date        DATE NOT NULL,
   half_day        BOOLEAN NOT NULL DEFAULT FALSE,
   reason          TEXT NOT NULL,
-  status          TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+  status          TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected','cancelled')),
   medical_cert_url TEXT,
   current_step    TEXT DEFAULT 'ReportingManager',
   approver_id     UUID REFERENCES public.flwdsk_employees(id) ON DELETE SET NULL,

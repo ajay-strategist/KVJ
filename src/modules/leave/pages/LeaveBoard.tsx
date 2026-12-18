@@ -851,6 +851,8 @@ export function LeaveBoard() {
                             if (res && res.ok) {
                               toast({ variant: 'info', title: 'Leave Cancelled', message: `Leave for ${r.startDate} has been cancelled.` });
                               refreshAll(); refreshMyLeaves();
+                            } else {
+                              toast({ variant: 'error', title: 'Error', message: res?.error || 'Could not cancel leave.' });
                             }
                           }}
                         >

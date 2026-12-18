@@ -236,20 +236,41 @@ export class LeaveService implements ILeaveService {
         }
       }
 
-      const updated = await this.repo.update(
-        leaveId,
-        {
+      let updated: LeaveRecord;
+      try {
+        updated = await this.repo.update(
+          leaveId,
+          {
+            status: 'cancelled',
+            currentStep: undefined,
+            approverId: isUuid(actor.id) ? actor.id : undefined,
+            approverNotes: notes || 'Leave cancelled',
+          },
+          actor
+        );
+      } catch (updateErr: any) {
+        const msg = String(updateErr?.message || '');
+        const isConstraintOrEnumErr =
+          msg.includes('check constraint') ||
+          msg.includes('invalid input value for enum') ||
+          msg.includes('leave_records_status_check');
+        if (!isConstraintOrEnumErr) {
+          throw updateErr;
+        }
+        // Fallback if live DB still has old status CHECK/enum without 'cancelled':
+        // soft-delete the leave record so it is immediately cancelled and excluded from attendance.
+        await this.repo.softDelete(leaveId, actor);
+        updated = {
+          ...rec,
           status: 'cancelled',
-          currentStep: undefined,
-          approverId: isUuid(actor.id) ? actor.id : undefined,
           approverNotes: notes || 'Leave cancelled',
-        },
-        actor
-      );
+        };
+      }
 
       return Ok(updated);
-    } catch {
-      return Err(AppError.internal());
+    } catch (err: any) {
+      console.error('cancelLeave failed:', err);
+      return Err(AppError.internal(err?.message || 'Failed to cancel leave request.'));
     }
   }
 
