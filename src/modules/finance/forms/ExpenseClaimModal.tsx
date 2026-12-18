@@ -9,6 +9,7 @@ import type { TravelRate } from './TravelRatesModal';
 import { parseExpenseDateToYMD, formatDisplayDateGB } from '../pages/ExpenseClaims';
 import { SearchableBatchSelect } from '../../../shared/components/SearchableBatchSelect';
 import { formatBatchWithCourse, cleanBatchCode, resolveBatchId } from '../../training/utils/batch-formatter';
+import { CollegeSelectField, isMarketingClassification, type ExpenseClassification } from '../components/CollegeSelectField';
 
 export function cleanBatchNameForDisplay(val?: string | null, batches?: Array<any>): string {
   if (!val || val === '—') return '—';
@@ -90,9 +91,10 @@ export const DEFAULT_EXPENSE_TYPES = [
 // ── Batch item type ────────────────────────────────────────────────────────
 interface BatchExpenseItem {
   expenseDate: string;
-  categoryType: 'Office Expense' | 'Training Expense';
+  categoryType: ExpenseClassification;
   batchName: string;
   batchId?: string;
+  collegeName?: string;
   expenseType: string;
   vehicle: string;
   km: string;
@@ -132,6 +134,9 @@ function StagedItemRow({
           {item.expenseType}
           {item.categoryType === 'Training Expense' && item.batchName && (
             <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--text-muted)', marginLeft: 6 }}>({item.batchName})</span>
+          )}
+          {isMarketingClassification(item.categoryType) && item.collegeName && (
+            <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--brand)', marginLeft: 6 }}>(🏫 {item.collegeName})</span>
           )}
         </div>
         <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
@@ -187,9 +192,10 @@ export function ExpenseClaimModal({
 
   // ── Form fields ──────────────────────────────────────────────────────────
   const [expenseDate, setExpenseDate] = useState<string>(todayStr);
-  const [categoryType, setCategoryType] = useState<'Office Expense' | 'Training Expense'>('Office Expense');
+  const [categoryType, setCategoryType] = useState<ExpenseClassification>('Office Expense');
   const [batchName, setBatchName] = useState<string>('');
   const [batchId, setBatchId] = useState<string>('');
+  const [collegeName, setCollegeName] = useState<string>('');
   const [expenseType, setExpenseType] = useState<string>('Self Travel');
   const [vehicle, setVehicle] = useState<string>('Bike');
   const [km, setKm] = useState<string>('');
@@ -207,6 +213,7 @@ export function ExpenseClaimModal({
   const isBusOrTransport = ['Bus Travelling / Fare', 'Bus Travelling', 'Public Transport', 'Bus Fare'].includes(expenseType) || expenseType.toLowerCase().includes('bus');
   const isTravelRelated = isSelfTravel || isBusOrTransport || expenseType.toLowerCase().includes('travel');
   const isTraining = categoryType === 'Training Expense';
+  const isMarketing = isMarketingClassification(categoryType);
 
   const kmVal = Number(km || 0);
 
@@ -321,6 +328,7 @@ export function ExpenseClaimModal({
 
   function validateCurrentForm(): string | null {
     if (isTraining && !batchName) return 'Training Batch is mandatory for Training Expenses.';
+    if (isMarketing && !collegeName.trim()) return `College is mandatory for ${categoryType}.`;
     if (isSelfTravel) {
       if (!kmVal || kmVal <= 0) return 'Please enter valid kilometers traveled.';
       if (!route.trim()) return 'Please specify the travel route.';
@@ -337,6 +345,7 @@ export function ExpenseClaimModal({
     setCategoryType('Office Expense');
     setBatchName('');
     setBatchId('');
+    setCollegeName('');
     setExpenseType('Self Travel');
     setVehicle('Bike');
     setKm('');
@@ -358,6 +367,7 @@ export function ExpenseClaimModal({
       categoryType,
       batchName: isTraining ? batchName : '',
       batchId: isTraining ? (batchId || resolveBatchId(batches, batchName)) : undefined,
+      collegeName: isMarketing ? collegeName.trim() : undefined,
       expenseType,
       vehicle: isSelfTravel ? vehicle : '',
       km: isSelfTravel ? km : '',
@@ -426,6 +436,7 @@ export function ExpenseClaimModal({
       personName: user?.fullName || 'Employee',
       expenseType: item.expenseType,
       batchName: item.categoryType === 'Training Expense' ? item.batchName : undefined,
+      collegeName: isMarketingClassification(item.categoryType) ? item.collegeName : undefined,
       route: isTravelItem ? item.route.trim() : undefined,
       vehicle: isTravelItem ? item.vehicle : undefined,
       km: isTravelItem ? Number(item.km || 0) : undefined,
@@ -496,6 +507,7 @@ export function ExpenseClaimModal({
       category: item.categoryType || 'Office Expense',
       type: item.expenseType,
       batch: item.categoryType === 'Training Expense' ? item.batchName : '',
+      college: isMarketingClassification(item.categoryType) ? (item.collegeName || '') : '',
       route: isTravelItem ? item.route.trim() : '',
       vehicle: isTravelItem ? item.vehicle : undefined,
       km: isTravelItem ? Number(item.km || 0) : undefined,
@@ -525,6 +537,7 @@ export function ExpenseClaimModal({
     const err = validateCurrentForm();
     if (err) {
       const fieldLabel = err.includes('Batch') ? 'Batch Required'
+        : err.includes('College') ? 'College Required'
         : err.includes('kilometer') ? 'KM Required'
         : err.includes('Route') ? 'Route Required'
         : 'Amount Required';
@@ -540,6 +553,7 @@ export function ExpenseClaimModal({
           categoryType,
           batchName: isTraining ? batchName : '',
           batchId: isTraining ? (batchId || resolveBatchId(batches, batchName)) : undefined,
+          collegeName: isMarketing ? collegeName.trim() : undefined,
           expenseType,
           vehicle,
           km,
@@ -649,6 +663,8 @@ export function ExpenseClaimModal({
             >
               <option value="Office Expense">🏢 Office Expense</option>
               <option value="Training Expense">🎓 Training Expense (College Batch)</option>
+              <option value="Marketing Expense">📣 Marketing Expense</option>
+              <option value="Follow-up Marketing Expense">🔁 Follow-up Marketing Expense</option>
             </select>
           </div>
 
@@ -666,6 +682,19 @@ export function ExpenseClaimModal({
                   setBatchId(b?.id || resolveBatchId(batches, id) || '');
                 }}
                 placeholder="Select Training Batch..."
+              />
+            </div>
+          )}
+
+          {/* Dynamic College Selector if Marketing / Follow-up Marketing Expense */}
+          {isMarketing && (
+            <div className="kvj-field">
+              <CollegeSelectField
+                label="College"
+                required
+                value={collegeName}
+                onChange={(name) => setCollegeName(name)}
+                placeholder="Select or add college..."
               />
             </div>
           )}

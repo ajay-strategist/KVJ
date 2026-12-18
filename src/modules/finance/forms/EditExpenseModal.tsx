@@ -6,6 +6,7 @@ import { supabase } from '../../../shared/integration/supabase';
 import type { TravelRate } from './TravelRatesModal';
 import { SearchableBatchSelect } from '../../../shared/components/SearchableBatchSelect';
 import { formatBatchWithCourse, cleanBatchCode, resolveBatchId } from '../../training/utils/batch-formatter';
+import { CollegeSelectField, isMarketingClassification, type ExpenseClassification } from '../components/CollegeSelectField';
 
 export interface EditableExpense {
   id: string;
@@ -16,6 +17,7 @@ export interface EditableExpense {
   category?: string;
   type?: string;
   batch?: string;
+  college?: string;
   notes?: string;
   route?: string;
   vehicle?: string;
@@ -52,10 +54,11 @@ export function EditExpenseModal({
 
   // Form states
   const [expenseDate, setExpenseDate] = useState<string>('');
-  const [categoryType, setCategoryType] = useState<'Office Expense' | 'Training Expense'>('Office Expense');
+  const [categoryType, setCategoryType] = useState<ExpenseClassification>('Office Expense');
   const [expenseType, setExpenseType] = useState<string>('Self Travel');
   const [batchName, setBatchName] = useState<string>('');
   const [batchId, setBatchId] = useState<string>('');
+  const [collegeName, setCollegeName] = useState<string>('');
   const [vehicle, setVehicle] = useState<string>('Car');
   const [km, setKm] = useState<string>('');
   const [route, setRoute] = useState<string>('');
@@ -66,6 +69,7 @@ export function EditExpenseModal({
 
   const isSelfTravel = expenseType === 'Self Travel';
   const isTraining = categoryType === 'Training Expense';
+  const isMarketing = isMarketingClassification(categoryType);
 
   const availableRates: TravelRate[] = useMemo(() => {
     if (travelRates && travelRates.length > 0) {
@@ -111,11 +115,17 @@ export function EditExpenseModal({
     }
 
     setExpenseDate(initDate);
+    const catLower = (expense.category || '').toLowerCase();
     setCategoryType(
-      (expense.category || '').toLowerCase().includes('training')
+      catLower.includes('follow')
+        ? 'Follow-up Marketing Expense'
+        : catLower.includes('marketing')
+        ? 'Marketing Expense'
+        : catLower.includes('training')
         ? 'Training Expense'
         : 'Office Expense'
     );
+    setCollegeName(expense.college && expense.college !== '—' ? expense.college : '');
     setExpenseType(expense.type || 'Self Travel');
 
     let initialBatch = expense.batch && expense.batch !== '—' ? expense.batch : '';
@@ -178,6 +188,11 @@ export function EditExpenseModal({
       return;
     }
 
+    if (isMarketing && !collegeName.trim()) {
+      toast({ variant: 'error', title: 'College Required', message: `Please select or add a college for ${categoryType}.` });
+      return;
+    }
+
     setSubmitting(true);
     try {
       const personName = expense.employee || expense.person || 'Employee';
@@ -186,6 +201,7 @@ export function EditExpenseModal({
         expenseType,
         expenseDate,
         batchName: isTraining ? batchName.trim() : undefined,
+        collegeName: isMarketing ? collegeName.trim() : undefined,
         route: isSelfTravel ? route.trim() : undefined,
         vehicle: isSelfTravel ? vehicle : undefined,
         km: isSelfTravel && km ? Number(km) : undefined,
@@ -331,6 +347,8 @@ export function EditExpenseModal({
           >
             <option value="Office Expense">🏢 Office Expense</option>
             <option value="Training Expense">🎓 Training Expense (College Batch)</option>
+            <option value="Marketing Expense">📣 Marketing Expense</option>
+            <option value="Follow-up Marketing Expense">🔁 Follow-up Marketing Expense</option>
           </select>
         </div>
 
@@ -348,6 +366,19 @@ export function EditExpenseModal({
                 setBatchId(b?.id || resolveBatchId(batches as any, id) || '');
               }}
               placeholder="Select Training Batch..."
+            />
+          </div>
+        )}
+
+        {/* Dynamic College Selector if Marketing / Follow-up Marketing Expense */}
+        {isMarketing && (
+          <div style={{ marginBottom: 12 }}>
+            <CollegeSelectField
+              label="College"
+              required
+              value={collegeName}
+              onChange={(name) => setCollegeName(name)}
+              placeholder="Select or add college..."
             />
           </div>
         )}

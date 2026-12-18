@@ -26,14 +26,16 @@ import { ExpenseClaimModal, cleanBatchNameForDisplay } from '../forms/ExpenseCla
 import { resolveBatchId } from '../../training/utils/batch-formatter';
 import { TravelRatesModal, type TravelRate, DEFAULT_TRAVEL_RATES } from '../forms/TravelRatesModal';
 import { EditExpenseModal, type EditableExpense } from '../forms/EditExpenseModal';
+import type { ExpenseClassification } from '../components/CollegeSelectField';
 
 export interface ExpenseRecord {
   id: string;
   date: string;
   person: string;
-  category: 'Office Expense' | 'Training Expense';
+  category: ExpenseClassification;
   type: string;
   batch?: string;
+  college?: string;
   vehicle?: 'Bike' | 'Car';
   km?: number;
   rate?: number;
@@ -145,7 +147,7 @@ export function ExpenseClaims() {
 
   // Filter and Sort states
   const [searchQuery, setSearchQuery] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState<'all' | 'Office Expense' | 'Training Expense'>('all');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | ExpenseClassification>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'submitted' | 'approved' | 'rejected' | 'Cancelled'>('all');
   const [maxAmountFilter, setMaxAmountFilter] = useState<string>('');
   const [startDateFilter, setStartDateFilter] = useState('');
@@ -300,6 +302,7 @@ export function ExpenseClaims() {
           let person = 'Employee';
           let type = 'Misc';
           let batch = '';
+          let college = '';
           let route = '';
           let vehicle = undefined;
           let km = undefined;
@@ -313,6 +316,7 @@ export function ExpenseClaims() {
               person = parsed.personName || person;
               type = parsed.expenseType || type;
               batch = cleanBatchNameForDisplay(parsed.batchName || batch, batches);
+              college = parsed.collegeName || '';
               route = parsed.route || route;
               vehicle = parsed.vehicle || undefined;
               km = parsed.km !== undefined && parsed.km !== null ? Number(parsed.km) : undefined;
@@ -344,6 +348,7 @@ export function ExpenseClaims() {
             category: r.category || 'Office Expense',
             type,
             batch,
+            college,
             notes: userNotes,
             route,
             vehicle,
@@ -386,6 +391,7 @@ export function ExpenseClaims() {
             category: lc.category || 'Office Expense',
             type: lc.type || 'Self Travel',
             batch: cleanBatchNameForDisplay(lc.batch, batches),
+            college: lc.college || '',
             notes: lc.notes || '',
             route: lc.route || '',
             vehicle: lc.vehicle,
@@ -496,8 +502,9 @@ export function ExpenseClaims() {
           const matchName = (exp.person || '').toLowerCase().includes(q);
           const matchType = (exp.type || '').toLowerCase().includes(q);
           const matchBatch = (resolveDisplayBatch(exp.batch) || '').toLowerCase().includes(q);
+          const matchCollege = (exp.college || '').toLowerCase().includes(q);
           const matchRoute = (exp.route || '').toLowerCase().includes(q);
-          if (!matchName && !matchType && !matchBatch && !matchRoute) return false;
+          if (!matchName && !matchType && !matchBatch && !matchCollege && !matchRoute) return false;
         }
 
         if (maxAmountFilter && !isNaN(Number(maxAmountFilter))) {
@@ -1073,7 +1080,7 @@ export function ExpenseClaims() {
       Employee: exp.person,
       Classification: exp.category,
       'Expense Type': exp.type,
-      'Batch / Route': resolveDisplayBatch(exp.batch) || exp.route || '—',
+      'Batch / Route': exp.college || resolveDisplayBatch(exp.batch) || exp.route || '—',
       'Vehicle': exp.vehicle || '—',
       'KM': exp.km ?? '—',
       'Rate (₹/km)': exp.rate ?? '—',
@@ -1198,6 +1205,8 @@ export function ExpenseClaims() {
                 <option value="all">All Categories</option>
                 <option value="Office Expense">Office Expense</option>
                 <option value="Training Expense">Training Expense</option>
+                <option value="Marketing Expense">Marketing Expense</option>
+                <option value="Follow-up Marketing Expense">Follow-up Marketing Expense</option>
               </select>
             </div>
             <div>
@@ -1367,8 +1376,9 @@ export function ExpenseClaims() {
                         <span>🚗 {exp.vehicle} · {exp.km || 0} km @ ₹{exp.rate || getVehicleRate(exp.vehicle)}/km</span>
                       </div>
                     )}
-                    {(exp.batch || exp.route) && (
+                    {(exp.batch || exp.college || exp.route) && (
                       <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+                        {exp.college && <span>College: <strong>🏫 {exp.college}</strong> </span>}
                         {exp.batch && <span>Batch: <strong>{resolveDisplayBatch(exp.batch)}</strong> </span>}
                         {exp.route && <span>(Route: {exp.route})</span>}
                       </div>
@@ -1600,7 +1610,9 @@ export function ExpenseClaims() {
                         )}
                       </td>
                       <td>
-                        <div style={{ fontWeight: 500, color: 'var(--brand)' }}>{resolveDisplayBatch(exp.batch) || '—'}</div>
+                        <div style={{ fontWeight: 500, color: 'var(--brand)' }}>
+                          {exp.college ? `🏫 ${exp.college}` : resolveDisplayBatch(exp.batch) || '—'}
+                        </div>
                         {exp.route && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>🗺 {exp.route}</div>}
                       </td>
                       <td style={{ fontWeight: 800, color: 'var(--status-success)', fontVariantNumeric: 'tabular-nums' }}>
