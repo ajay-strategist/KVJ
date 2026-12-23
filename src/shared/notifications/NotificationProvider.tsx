@@ -297,8 +297,26 @@ export function NotificationProvider({ children, service = defaultNotificationSe
   }, [user?.id, toast, addNotification]);
 
   // ── Global Realtime listener for Task Approval requests (to Supervisor / Management) ──
+  // Also tracks the signed-in employee's tasks awaiting assignment approval so that when
+  // a supervisor approves one, a notification sound plays immediately for that employee.
   useEffect(() => {
     if (!user?.id) return;
+
+    const pendingAssignIds = new Set<string>();
+    const seedPendingForEmployee = async () => {
+      try {
+        const { data } = await supabase
+          .from('flwdsk_tasks')
+          .select('id')
+          .eq('assignee_id', user.id)
+          .eq('approval_status', 'pending_assignment_approval')
+          .is('deleted_at', null);
+        (data || []).forEach((t: any) => {
+          if (t?.id) pendingAssignIds.add(t.id);
+        });
+      } catch {}
+    };
+    seedPendingForEmployee();
 
     const taskSub = supabase
       .channel(`global-task-approvals-${user.id}`)
@@ -314,6 +332,36 @@ export function NotificationProvider({ children, service = defaultNotificationSe
           if (!newTask || newTask.deleted_at) return;
 
           const isPendingAssign = newTask.approval_status === 'pending_assignment_approval';
+
+          // Track this employee's tasks awaiting assignment approval
+          if (newTask.assignee_id === user.id) {
+            if (isPendingAssign) {
+              pendingAssignIds.add(newTask.id);
+            } else if (
+              payload.eventType === 'UPDATE' &&
+              (oldTask.approval_status === 'pending_assignment_approval' || pendingAssignIds.has(newTask.id)) &&
+              (newTask.approval_status === null || newTask.approval_status === 'approved')
+            ) {
+              pendingAssignIds.delete(newTask.id);
+              const approvedTitle = '✅ Task Approved';
+              const approvedMsg = `"${newTask.title || 'Task'}" has been approved. You can start working on it now.`;
+              playChatNotificationSound(`task-approved-${newTask.id}-${Date.now()}`);
+              toast({
+                variant: 'success',
+                title: approvedTitle,
+                message: approvedMsg,
+                durationMs: 5000,
+              });
+              addNotification({
+                title: approvedTitle,
+                message: approvedMsg,
+                category: 'approval',
+                priority: 'high',
+              });
+              return;
+            }
+          }
+
           const isPendingCompletion =
             newTask.approval_status === 'pending_task_approval' || newTask.status === 'review';
 
