@@ -21,21 +21,9 @@ export class SupabaseAttendanceRepository extends SupabaseRepository<AttendanceR
         notes: s.notes || null,
       }));
 
-      // In-place upsert to prevent foreign key constraint violations against flwdsk_break_records
+      // In-place upsert only — never auto-delete existing work sessions during sync,
+      // so earlier sessions (e.g., morning session before accidental clock-out) are preserved.
       await supabase.from('flwdsk_work_sessions').upsert(rows);
-
-      // Clean up removed sessions with strict child-before-parent ordering
-      const currentIds = rows.map((r: any) => r.id).filter(Boolean);
-      const { data: existing } = await supabase
-        .from('flwdsk_work_sessions')
-        .select('id')
-        .eq('attendance_record_id', attendanceRecordId);
-
-      const toRemove = (existing || []).map((e) => e.id).filter((id) => !currentIds.includes(id));
-      if (toRemove.length > 0) {
-        await supabase.from('flwdsk_break_records').delete().in('work_session_id', toRemove);
-        await supabase.from('flwdsk_work_sessions').delete().in('id', toRemove);
-      }
     } catch (e) {
       console.warn('Could not sync work_sessions to Supabase:', e);
     }
