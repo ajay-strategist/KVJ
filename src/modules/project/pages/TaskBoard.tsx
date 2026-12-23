@@ -639,6 +639,27 @@ export function TaskBoard({
   const [pauseWorkNote, setPauseWorkNote] = useState('');
 
   const performStartTask = async (task: TaskItem) => {
+    if (user?.id) {
+      try {
+        const { data: breakAtt } = await supabase
+          .from('flwdsk_attendance_records')
+          .select('id, status')
+          .eq('employee_id', user.id)
+          .eq('status', 'on_break')
+          .is('deleted_at', null)
+          .limit(1);
+        if (breakAtt && breakAtt.length > 0) {
+          toast({
+            variant: 'warning',
+            title: 'Currently On Break',
+            message: 'You are currently on break. Please resume your work session before starting a task.',
+          });
+          return;
+        }
+      } catch {
+        // ignore check errors
+      }
+    }
     setStartingTaskId(task.id);
     try {
       const updatedAssignee = (task.assignee && task.assignee !== 'Unassigned') ? task.assignee : (user?.fullName || 'Assigned User');

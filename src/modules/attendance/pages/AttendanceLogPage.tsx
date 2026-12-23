@@ -740,7 +740,30 @@ export function AttendanceLogPage() {
       const dayOfWeekIdx = d.getDay();
       const dayName = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][dayOfWeekIdx];
 
-      const record = recList.find(r => r && r.workDate === dateStr);
+      const dayRecords = recList.filter(r => r && r.workDate === dateStr);
+      const record = dayRecords.length === 0
+        ? undefined
+        : dayRecords.length === 1
+        ? dayRecords[0]
+        : {
+            ...dayRecords[0],
+            firstClockIn: dayRecords
+              .map(r => r.firstClockIn)
+              .filter(Boolean)
+              .sort()[0] || dayRecords[0].firstClockIn,
+            lastClockOut: dayRecords
+              .map(r => r.lastClockOut)
+              .filter(Boolean)
+              .sort()
+              .slice(-1)[0] || dayRecords[0].lastClockOut,
+            status: dayRecords.some(r => r.status === 'present')
+              ? 'present'
+              : dayRecords.some(r => r.status === 'on_break')
+              ? 'on_break'
+              : dayRecords[0].status,
+            sessions: dayRecords.flatMap(r => r.sessions || []),
+            breaks: dayRecords.flatMap(r => r.breaks || []),
+          };
       const dayClaims = claimList.filter(c => c && (c.status || '').toLowerCase() === 'approved' && getExpenseClaimDate(c) === dateStr);
       const dayExpensesSum = dayClaims.reduce((sum, c) => sum + (Number(c?.amount) || 0), 0);
       const decHoliday = holList.find((h: any) => h && h.date === dateStr);

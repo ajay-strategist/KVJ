@@ -290,6 +290,8 @@ export class SupabaseAttendanceRepository extends SupabaseRepository<AttendanceR
       .eq('employee_id', employeeId)
       .eq('work_date', dateStr)
       .is('deleted_at', null)
+      .order('created_at', { ascending: true })
+      .limit(1)
       .maybeSingle();
 
     if (error) {

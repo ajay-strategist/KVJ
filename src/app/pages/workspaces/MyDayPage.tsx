@@ -802,7 +802,7 @@ export const AttendancePanel = memo(function AttendancePanel({
             </button>
           )}
 
-          {(currentStatus === 'present' || Boolean(activeRunningTask)) && (
+          {currentStatus !== 'on_break' && (currentStatus === 'present' || Boolean(activeRunningTask)) && (
             <>
               <button
                 type="button"
@@ -2808,6 +2808,17 @@ export function MyDayPage() {
   const [togglingTaskId, setTogglingTaskId] = useState<string | null>(null);
 
   const performStartTask = useCallback(async (id: string, taskTitle: string) => {
+    const isCurrentlyOnBreak =
+      record?.status === 'on_break' ||
+      Boolean(record?.breaks?.some((b: any) => !b.endTime && !b.end_time));
+    if (isCurrentlyOnBreak) {
+      toast({
+        variant: 'warning',
+        title: 'Currently On Break',
+        message: 'You are currently on break. Please resume your work session before starting a task.',
+      });
+      return;
+    }
     setTogglingTaskId(id);
     try {
       const now = Date.now();
@@ -2880,7 +2891,7 @@ export function MyDayPage() {
     } finally {
       setTogglingTaskId(null);
     }
-  }, [projectTasks, projects, startSession, updateTask, tasks, userDbSessions]);
+  }, [projectTasks, projects, startSession, updateTask, tasks, userDbSessions, record, toast]);
 
   const handleConfirmPauseTask = async () => {
     if (!pauseTargetTaskId) return;
